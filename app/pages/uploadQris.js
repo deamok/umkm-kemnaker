@@ -326,7 +326,7 @@ Pantau status pesanan Kakak:
 Terima kasih banyak sudah jajan di TerasMOWI! 🙏`;
 
                 await sendTextWithTimeout(buyerPhone, buyerMessage);
-                await sleep(1500);
+                await sleep(3000);
             }
 
             // B. Kirim notifikasi konfirmasi teks ke 3 Nomor Tim TerasMOWI
@@ -347,7 +347,7 @@ Pantau pesanan di dashboard:
 
             for (const phone of terasMOWIPhones) {
                 await sendTextWithTimeout(phone, teamMessage);
-                await sleep(1500);
+                await sleep(3000);
             }
 
             showToast('QRIS nominal berhasil dikirim ke Pembeli & Tim!', 'success');
