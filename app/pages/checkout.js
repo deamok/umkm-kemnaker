@@ -881,7 +881,7 @@ Pantau status pesanan Kakak di sini:
                     const paymentMethodLabel = paymentLabels[activePaymentMethod] || activePaymentMethod;
 
                     let serialOffset = 0;
-                    const waPromises = [];
+                    const waTasks = [];
 
                     for (const sellerId of Object.keys(sellerItems)) {
                         const currentSerial = nextNum + serialOffset;
@@ -949,7 +949,7 @@ Pantau status pesanan Kakak di sini:
                         }
 
                         sellerPhones.forEach(phoneTarget => {
-                            waPromises.push(sendWANotification(
+                            waTasks.push(() => sendWANotification(
                                 phoneTarget,
                                 sellerName,
                                 customOrderId,
@@ -968,7 +968,7 @@ Pantau status pesanan Kakak di sini:
                         // Untuk warung TerasMOWI, pembeli tidak dikirimi WA pada fase 1 ini (baru dikirimi di fase 2 bersama gambar QRIS nominal)
                         if (buyerPhone && !isTerasMOWI) {
                             const qrisToSend = activePaymentMethod === 'qris' ? sellerQris : null;
-                            waPromises.push(sendBuyerWANotification(
+                            waTasks.push(() => sendBuyerWANotification(
                                 buyerPhone,
                                 buyerName,
                                 sellerName,
@@ -988,9 +988,20 @@ Pantau status pesanan Kakak di sini:
                     showToast('Pesanan berhasil dibuat!', 'success');
                     Router.navigate('/orders');
 
-                    // Kirim notifikasi WA di background dengan aman
-                    if (waPromises.length > 0) {
-                        Promise.allSettled(waPromises).catch(err => console.warn('Background WA dispatch error:', err));
+                    // Kirim notifikasi WA di background secara sekuensial dengan jeda aman
+                    if (waTasks.length > 0) {
+                        (async () => {
+                            for (let i = 0; i < waTasks.length; i++) {
+                                try {
+                                    await waTasks[i]();
+                                } catch (err) {
+                                    console.warn('Background WA dispatch error:', err);
+                                }
+                                if (i < waTasks.length - 1) {
+                                    await new Promise(r => setTimeout(r, 3000));
+                                }
+                            }
+                        })();
                     }
                 } catch(e) {
                     console.error("Kesalahan saat checkout:", e);
