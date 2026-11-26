@@ -1000,7 +1000,7 @@ export async function afterRender(params) {
                             }
                             
                             if (text) {
-                                const res = await fetch(`https://wa.cilebut-one.cloud/message/sendText/umkm-kemnaker`, {
+                                const res = await fetch(`https://wa.cilebut.duckdns.org/message/sendText/umkm-kemnaker`, {
                                     method: 'POST',
                                     headers: {
                                         'Content-Type': 'application/json',

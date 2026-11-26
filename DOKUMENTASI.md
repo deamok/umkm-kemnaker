@@ -47,7 +47,7 @@ flowchart TD
     end
 
     subgraph Messaging["💬 WhatsApp Gateway"]
-        EvoAPI["Evolution API v1.8.6\n(https://wa.cilebut-one.cloud)\nInstance: umkm-kemnaker"]
+        EvoAPI["Evolution API v1.8.6\n(https://wa.cilebut.duckdns.org)\nInstance: umkm-kemnaker"]
         WAUser["WhatsApp Pembeli & Penjual"]
     end
 
@@ -214,7 +214,7 @@ sequenceDiagram
 
 Seluruh notifikasi WhatsApp ditenagai oleh **Evolution API v1.8.6** yang berjalan di server container.
 
-* **URL Server**: `https://wa.cilebut-one.cloud`
+* **URL Server**: `https://wa.cilebut.duckdns.org`
 * **Instance**: `umkm-kemnaker`
 * **API Key**: `cilebut-ONE.server:2026`
 * **Karakteristik Pengiriman**:
