@@ -268,7 +268,7 @@ export async function afterRender(params) {
                 return p;
             };
 
-            const EVOLUTION_URL = 'https://wa.cilebut.duckdns.org';
+            const EVOLUTION_URL = 'https://projection-everything-solve-gods.trycloudflare.com';
             const EVOLUTION_APIKEY = 'cilebut-ONE.server:2026';
             const EVOLUTION_INSTANCE = 'umkm-kemnaker';
 
