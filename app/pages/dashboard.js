@@ -1006,7 +1006,7 @@ export async function afterRender(params) {
                             }
                             
                             if (text) {
-                                const res = await fetch(`https://projection-everything-solve-gods.trycloudflare.com/message/sendText/umkm-kemnaker`, {
+                                const res = await fetch(`https://cilebut-one.tail183564.ts.net/message/sendText/umkm-kemnaker`, {
                                     method: 'POST',
                                     headers: {
                                         'Content-Type': 'application/json',
