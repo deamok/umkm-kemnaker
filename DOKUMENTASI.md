@@ -139,7 +139,9 @@ c:\AntiGravity.project\e-lapak\
     ├── favicon.png              # Favicon PNG
     ├── kemnaker_logo.png        # Logo resmi Kementerian Ketenagakerjaan
     ├── qris-terasmowi.jpg       # QRIS Statis dasar TerasMOWI
-    └── [foto produk *.jpg]      # Foto produk donat, roti, kopi, dll.
+    ├── hero-bazar.jpg           # Ilustrasi hero halaman utama
+    ├── og-angkringan.jpg        # Gambar OG / preview saat dibagikan
+    └── umkm-wordmark.png        # Wordmark brand UMKM Kemnaker
 ```
 
 ---
