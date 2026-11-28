@@ -1,6 +1,6 @@
-import Store from '../store.js';
-import Auth from '../auth.js';
-import { formatRupiah, formatIndonesianDate, parseFlexibleDate, showToast, escapeHtml } from '../utils.js';
+import Store from '../store.js?v=24';
+import Auth from '../auth.js?v=24';
+import { formatRupiah, formatIndonesianDate, parseFlexibleDate, showToast, escapeHtml } from '../utils.js?v=24';
 
 /**
  * Menampilkan Modal Nota / Struk Pembelian Sesuai Template Resmi
@@ -128,69 +128,69 @@ _Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir_`;
             <div class="receipt-modal-card" style="background:#ffffff;border-radius:12px;width:100%;max-width:680px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);overflow:hidden;display:flex;flex-direction:column;max-height:94vh;animation:modalScale 0.2s ease-out;">
                 
                 <!-- Action Bar (Sticky Top) - NO PRINT -->
-                <div class="receipt-action-bar no-print" style="padding:12px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div class="receipt-action-bar no-print" style="padding:12px 20px;background:var(--paper-2);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                     <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="font-weight:700;font-size:0.95rem;color:#1e293b;display:flex;align-items:center;gap:6px;">
-                            <i data-lucide="receipt" style="width:18px;height:18px;color:#2563eb;"></i> Bukti Transaksi
+                        <span style="font-weight:700;font-size:0.95rem;color:var(--ink);display:flex;align-items:center;gap:6px;">
+                            <i data-lucide="receipt" style="width:18px;height:18px;color:var(--green);"></i> Bukti Transaksi
                         </span>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;">
-                        <button id="btn-print-receipt" class="btn btn-sm btn-primary" style="padding:6px 14px;font-size:0.85rem;background:#2563eb;color:#ffffff;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                        <button id="btn-print-receipt" class="btn btn-sm btn-primary" style="padding:6px 14px;font-size:0.85rem;background:var(--green);color:#ffffff;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
                             <i data-lucide="printer" style="width:15px;height:15px;"></i> Cetak / PDF
                         </button>
-                        <button id="btn-share-receipt" class="btn btn-sm" style="padding:6px 14px;font-size:0.85rem;background:#22c55e;color:#ffffff;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                        <button id="btn-share-receipt" class="btn btn-sm" style="padding:6px 14px;font-size:0.85rem;background:var(--green-2);color:#ffffff;border:none;border-radius:6px;display:flex;align-items:center;gap:6px;cursor:pointer;">
                             <i data-lucide="share-2" style="width:15px;height:15px;"></i> WA
                         </button>
-                        <button id="btn-copy-receipt" class="btn btn-sm btn-outline" style="padding:6px 10px;font-size:0.85rem;border:1px solid #cbd5e1;background:#ffffff;color:#475569;border-radius:6px;cursor:pointer;" title="Salin Teks Nota">
+                        <button id="btn-copy-receipt" class="btn btn-sm btn-outline" style="padding:6px 10px;font-size:0.85rem;border:1px solid var(--line-strong);background:#ffffff;color:var(--ink-2);border-radius:6px;cursor:pointer;" title="Salin Teks Nota">
                             <i data-lucide="copy" style="width:15px;height:15px;"></i>
                         </button>
-                        <button id="btn-close-receipt" class="btn-icon" style="background:transparent;border:none;color:#64748b;padding:6px;cursor:pointer;border-radius:6px;display:flex;align-items:center;justify-content:center;" title="Tutup">
+                        <button id="btn-close-receipt" class="btn-icon" style="background:transparent;border:none;color:var(--muted);padding:6px;cursor:pointer;border-radius:6px;display:flex;align-items:center;justify-content:center;" title="Tutup">
                             <i data-lucide="x" style="width:20px;height:20px;"></i>
                         </button>
                     </div>
                 </div>
 
                 <!-- Printable Area: Exactly Matching the Requested Invoice Layout -->
-                <div id="receipt-printable-area" style="padding:40px 48px;overflow-y:auto;color:#1e293b;background:#ffffff;font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.5;">
+                <div id="receipt-printable-area" style="padding:40px 48px;overflow-y:auto;color:var(--ink);background:#ffffff;font-family:'Plus Jakarta Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.5;">
                     
                     <!-- Header: Logo & Title Centered -->
                     <div style="text-align:center;margin-bottom:28px;">
                         <div style="display:flex;justify-content:center;margin-bottom:12px;">
-                            <img src="img/umkm.png" alt="UMKM Kemnaker" style="max-height:48px;width:auto;mix-blend-mode:multiply;" onerror="this.style.display='none'">
+                            <img src="img/umkm-wordmark.png" alt="UMKM Kemnaker" style="max-height:52px;width:auto;" onerror="this.style.display='none'">
                         </div>
-                        <h1 style="font-size:1.15rem;font-weight:800;letter-spacing:0.04em;color:#1e293b;margin:0;text-transform:uppercase;">BUKTI TRANSAKSI PEMBELIAN</h1>
+                        <h1 style="font-size:1.15rem;font-weight:800;letter-spacing:0.04em;color:var(--ink);margin:0;text-transform:uppercase;">BUKTI TRANSAKSI PEMBELIAN</h1>
                     </div>
 
                     <!-- Top Section: Warung & Pelanggan (Left) + Meta Box (Right) -->
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:28px;flex-wrap:wrap;">
                         
                         <!-- Left Side: Nama Warung, Alamat, No Telp & Pelanggan -->
-                        <div style="flex:1;min-width:240px;font-size:0.875rem;color:#334155;">
+                        <div style="flex:1;min-width:240px;font-size:0.875rem;color:var(--ink-2);">
                             <div>
-                                <span style="color:#475569;">Nama Warung:</span> <strong>${escapeHtml(sellerName)}</strong>
+                                <span style="color:var(--ink-2);">Nama Warung:</span> <strong>${escapeHtml(sellerName)}</strong>
                             </div>
                             ${sellerLocation ? `
                                 <div style="margin-top:2px;">
-                                    <span style="color:#475569;">Alamat:</span> ${escapeHtml(sellerLocation)}
+                                    <span style="color:var(--ink-2);">Alamat:</span> ${escapeHtml(sellerLocation)}
                                 </div>
                             ` : ''}
                             ${sellerPhone ? `
                                 <div style="margin-top:2px;">
-                                    <span style="color:#475569;">No. Telp:</span> ${escapeHtml(sellerPhone)}
+                                    <span style="color:var(--ink-2);">No. Telp:</span> ${escapeHtml(sellerPhone)}
                                 </div>
                             ` : ''}
 
                             <!-- Pelanggan Block -->
                             <div style="margin-top:20px;">
-                                <div style="color:#475569;margin-bottom:2px;">Pelanggan:</div>
-                                <div style="font-weight:700;color:#0f172a;font-size:0.95rem;">${escapeHtml(buyerName)}</div>
-                                ${buyerAddress ? `<div style="color:#334155;margin-top:1px;">${escapeHtml(buyerAddress)}</div>` : ''}
-                                ${buyerPhone ? `<div style="color:#334155;margin-top:1px;">${escapeHtml(buyerPhone)}</div>` : ''}
+                                <div style="color:var(--ink-2);margin-bottom:2px;">Pelanggan:</div>
+                                <div style="font-weight:700;color:var(--ink);font-size:0.95rem;">${escapeHtml(buyerName)}</div>
+                                ${buyerAddress ? `<div style="color:var(--ink-2);margin-top:1px;">${escapeHtml(buyerAddress)}</div>` : ''}
+                                ${buyerPhone ? `<div style="color:var(--ink-2);margin-top:1px;">${escapeHtml(buyerPhone)}</div>` : ''}
                             </div>
                         </div>
 
                         <!-- Right Side: Bordered Meta Box -->
-                        <div style="border:1px solid #1e293b;padding:12px 16px;min-width:260px;font-size:0.875rem;color:#1e293b;background:#ffffff;">
+                        <div style="border:1px solid var(--ink);padding:12px 16px;min-width:260px;font-size:0.875rem;color:var(--ink);background:#ffffff;">
                             <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
                                 <span>No. Pesanan / Nota</span>
                                 <span>: <strong>#${order.id}</strong></span>
@@ -212,10 +212,10 @@ _Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir_`;
                     </div>
 
                     <!-- Table of Items -->
-                    <div style="border-top:1px solid #1e293b;margin-bottom:28px;">
+                    <div style="border-top:1px solid var(--ink);margin-bottom:28px;">
                         <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
                             <thead>
-                                <tr style="border-bottom:1.5px solid #1e293b;color:#1e293b;">
+                                <tr style="border-bottom:1.5px solid var(--ink);color:var(--ink);">
                                     <th style="padding:10px 4px;text-align:left;font-weight:700;font-size:0.85rem;letter-spacing:0.04em;width:55%;">ITEM</th>
                                     <th style="padding:10px 4px;text-align:center;font-weight:700;font-size:0.85rem;letter-spacing:0.04em;width:15%;">QTY</th>
                                     <th style="padding:10px 4px;text-align:right;font-weight:700;font-size:0.85rem;letter-spacing:0.04em;width:30%;">SUBTOTAL</th>
@@ -223,15 +223,15 @@ _Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir_`;
                             </thead>
                             <tbody>
                                 ${(order.items || []).map(item => `
-                                    <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <tr style="border-bottom:1px solid var(--line);">
                                         <td style="padding:12px 4px;vertical-align:middle;">
-                                            <div style="font-weight:700;color:#1e293b;font-size:0.95rem;">${escapeHtml(item.name)}</div>
-                                            <div style="font-size:0.825rem;color:#64748b;margin-top:2px;">@ ${formatRupiah(item.price || 0)}</div>
+                                            <div style="font-weight:700;color:var(--ink);font-size:0.95rem;">${escapeHtml(item.name)}</div>
+                                            <div style="font-size:0.825rem;color:var(--muted);margin-top:2px;">@ ${formatRupiah(item.price || 0)}</div>
                                         </td>
-                                        <td style="padding:12px 4px;text-align:center;vertical-align:middle;font-weight:700;color:#1e293b;font-size:0.95rem;">
+                                        <td style="padding:12px 4px;text-align:center;vertical-align:middle;font-weight:700;color:var(--ink);font-size:0.95rem;">
                                             ${item.qty || 1}
                                         </td>
-                                        <td style="padding:12px 4px;text-align:right;vertical-align:middle;font-weight:700;color:#1e293b;font-size:0.95rem;">
+                                        <td style="padding:12px 4px;text-align:right;vertical-align:middle;font-weight:700;color:var(--ink);font-size:0.95rem;">
                                             ${formatRupiah((item.price || 0) * (item.qty || 1))}
                                         </td>
                                     </tr>
@@ -239,38 +239,38 @@ _Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir_`;
                             </tbody>
                             <tfoot>
                                 <!-- Subtotal Belanja -->
-                                <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td colspan="2" style="padding:12px 4px;font-weight:600;color:#1e293b;">Subtotal Belanja</td>
-                                    <td style="padding:12px 4px;text-align:right;font-weight:700;color:#1e293b;">${formatRupiah(order.totalPrice || 0)}</td>
+                                <tr style="border-bottom:1px solid var(--line);">
+                                    <td colspan="2" style="padding:12px 4px;font-weight:600;color:var(--ink);">Subtotal Belanja</td>
+                                    <td style="padding:12px 4px;text-align:right;font-weight:700;color:var(--ink);">${formatRupiah(order.totalPrice || 0)}</td>
                                 </tr>
                                 <!-- Ongkos Kirim -->
-                                <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td colspan="2" style="padding:12px 4px;font-weight:600;color:#1e293b;">Ongkos Kirim (Internal Kemnaker)</td>
-                                    <td style="padding:12px 4px;text-align:right;font-weight:700;color:#1e293b;">GRATIS</td>
+                                <tr style="border-bottom:1px solid var(--line);">
+                                    <td colspan="2" style="padding:12px 4px;font-weight:600;color:var(--ink);">Ongkos Kirim (Internal Kemnaker)</td>
+                                    <td style="padding:12px 4px;text-align:right;font-weight:700;color:var(--ink);">GRATIS</td>
                                 </tr>
                                 <!-- Total Pembayaran -->
-                                <tr style="border-bottom:1.5px solid #1e293b;">
-                                    <td colspan="2" style="padding:14px 4px;font-weight:700;color:#1e293b;font-size:1rem;">Total Pembayaran</td>
-                                    <td style="padding:14px 4px;text-align:right;font-weight:800;color:#2563eb;font-size:1.05rem;">${formatRupiah(order.totalPrice || 0)}</td>
+                                <tr style="border-bottom:1.5px solid var(--ink);">
+                                    <td colspan="2" style="padding:14px 4px;font-weight:700;color:var(--ink);font-size:1rem;">Total Pembayaran</td>
+                                    <td style="padding:14px 4px;text-align:right;font-weight:800;color:var(--green);font-size:1.05rem;">${formatRupiah(order.totalPrice || 0)}</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
 
                     <!-- Footer: Line & Centered Gratitude Text -->
-                    <div style="margin-top:40px;border-top:1px solid #1e293b;padding-top:16px;text-align:center;color:#1e293b;">
+                    <div style="margin-top:40px;border-top:1px solid var(--ink);padding-top:16px;text-align:center;color:var(--ink);">
                         <div style="font-weight:700;font-size:0.925rem;margin-bottom:3px;">Terima kasih atas pesanan Anda!</div>
-                        <div style="font-size:0.825rem;color:#64748b;">Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir</div>
+                        <div style="font-size:0.825rem;color:var(--muted);">Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir</div>
                     </div>
 
                 </div>
 
                 <!-- Footer Modal (No Print) -->
-                <div class="no-print" style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;gap:10px;">
-                    <button id="btn-close-bottom" class="btn btn-secondary btn-sm" style="padding:7px 16px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;cursor:pointer;font-weight:600;">
+                <div class="no-print" style="padding:12px 20px;background:var(--paper-2);border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center;gap:10px;">
+                    <button id="btn-close-bottom" class="btn btn-secondary btn-sm" style="padding:7px 16px;border-radius:6px;border:1px solid var(--line-strong);background:#ffffff;color:var(--ink-2);cursor:pointer;font-weight:600;">
                         Tutup
                     </button>
-                    <button id="btn-print-bottom" class="btn btn-primary btn-sm" style="padding:7px 18px;border-radius:6px;background:#2563eb;color:#ffffff;border:none;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;">
+                    <button id="btn-print-bottom" class="btn btn-primary btn-sm" style="padding:7px 18px;border-radius:6px;background:var(--green);color:#ffffff;border:none;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;">
                         <i data-lucide="printer" style="width:16px;height:16px;"></i> Cetak Nota
                     </button>
                 </div>
@@ -325,7 +325,7 @@ _Lapak UMKM Pegawai Kemnaker • Jajan Tanpa Mikir Ongkir_`;
                     padding: 15mm 20mm !important;
                     margin: 0 !important;
                     background: white !important;
-                    color: #1e293b !important;
+                    color: var(--ink) !important;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
                 }

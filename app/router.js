@@ -11,6 +11,10 @@ const Router = {
   },
   
   async handleRoute() {
+    // Beri kesempatan halaman sebelumnya melepas listener realtime (onSnapshot)
+    // sebelum DOM diganti. Tanpa ini, listener lama menumpuk di setiap navigasi.
+    window.dispatchEvent(new CustomEvent('route:before'));
+
     let hash = window.location.hash.slice(1) || '/';
     // Remove query params from hash for matching
     const queryIndex = hash.indexOf('?');

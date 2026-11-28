@@ -1,7 +1,10 @@
-import Store from '../store.js';
-import Auth from '../auth.js';
-import Router from '../router.js';
-import { formatRupiah, showToast } from '../utils.js';
+import Store from '../store.js?v=24';
+import Auth from '../auth.js?v=24';
+import Router from '../router.js?v=24';
+import { formatRupiah, showToast } from '../utils.js?v=24';
+
+// Cache produk selama satu alur checkout agar tidak query berulang.
+let checkoutProductCache = new Map();
 
 export async function render(params) {
     if (!Auth.isLoggedIn()) {
@@ -15,12 +18,17 @@ export async function render(params) {
         return `<div class="container text-center mt-5"><p>Keranjang kosong. Mengarahkan...</p></div>`;
     }
 
+    checkoutProductCache = new Map();
     const user = await Auth.getCurrentUser() || {};
     const firstCartItem = cart[0];
     const firstProduct = firstCartItem ? await Store.getProduct(firstCartItem.productId) : null;
+    if (firstProduct) checkoutProductCache.set(firstProduct.id, firstProduct);
     const sellerId = firstProduct?.sellerId || '';
-    const seller = sellerId ? (await Store.getUser(sellerId) || { name: 'Penjual', phone: '-', address: '-' }) : { name: 'Penjual', phone: '-', address: '-' };
-    const sellerLapak = sellerId ? (await Store.getLapak(sellerId) || {}) : {};
+    const [sellerUser, sellerLapakData] = sellerId
+        ? await Promise.all([Store.getUser(sellerId), Store.getLapak(sellerId)])
+        : [null, null];
+    const seller = sellerUser || { name: 'Penjual', phone: '-', address: '-' };
+    const sellerLapak = sellerLapakData || {};
     const userUnit = user.eselon2 || user.eselon1 || user.bagian || '';
     const hasSavedAddress = !!(user.address && user.address.trim());
 
@@ -42,21 +50,25 @@ export async function render(params) {
     let itemNumber = 0;
 
     for (const item of cart) {
-        const product = await Store.getProduct(item.productId);
+        let product = checkoutProductCache.get(item.productId);
+        if (product === undefined) {
+            product = await Store.getProduct(item.productId);
+            checkoutProductCache.set(item.productId, product);
+        }
         if (product) {
             itemNumber++;
             const subtotal = product.price * item.qty;
             total += subtotal;
             cartHtml += `
-                <div class="cart-summary-row flex flex-between text-sm" style="padding: 2px 0; margin-bottom: 2px; line-height: 1.2;">
-                    <div class="flex" style="gap: 6px; align-items: flex-start;">
-                        <span class="text-gray-800 font-semibold">${itemNumber}.</span>
-                        <div class="flex flex-col">
-                            <span class="product-name font-semibold text-gray-800">${product.name}</span>
-                            <span class="text-xs text-muted" style="margin-top: 1px;">${item.qty} x ${formatRupiah(product.price)}</span>
+                <div class="checkout-item">
+                    <div style="display:flex;gap:8px;min-width:0;">
+                        <span style="color:var(--muted);font-size:12px;font-weight:700;padding-top:2px;">${itemNumber}.</span>
+                        <div style="min-width:0;">
+                            <span class="checkout-item__name">${product.name}</span>
+                            <span class="checkout-item__meta" style="display:block;">${item.qty} × ${formatRupiah(product.price)}</span>
                         </div>
                     </div>
-                    <span class="font-semibold text-gray-800 text-right" style="margin-left: auto; align-self: flex-start; padding-top: 1px;">${formatRupiah(subtotal)}</span>
+                    <span class="checkout-item__price">${formatRupiah(subtotal)}</span>
                 </div>
             `;
         }
@@ -64,182 +76,165 @@ export async function render(params) {
 
     return `
         <style>
-            .checkout-grid {
-                display: grid;
-                grid-template-columns: 1fr;
-                gap: 1.5rem;
-            }
-            @media (min-width: 768px) {
-                .checkout-grid {
-                    grid-template-columns: 2fr 1fr;
-                }
-            }
-            @media (max-width: 767px) {
-                .checkout-page.container {
-                    padding-left: 0.75rem !important;
-                    padding-right: 0.75rem !important;
-                    margin-top: 1rem !important;
-                }
-                .checkout-section .card-body {
-                    padding: 1rem !important;
-                }
-                .bank-details-grid {
-                    grid-template-columns: max-content 10px 1fr !important;
-                }
+            .checkout-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+            @media (max-width: 900px) {
+                .checkout-grid { grid-template-columns: 1fr; }
+                .checkout-page { padding-top: 16px !important; }
             }
         </style>
-        <div class="checkout-page container mt-4 mb-5 fade-in">
-            <h1 class="text-2xl font-heading font-bold mb-4 flex flex-center"><i data-lucide="package" class="mr-2 text-primary"></i> Checkout</h1>
-            
+        <div class="container checkout-page fade-in">
+            <header class="page-header">
+                <div class="page-header__main">
+                    <span class="eyebrow">Langkah terakhir</span>
+                    <h1>Checkout</h1>
+                    <p class="page-header__description">Periksa pesanan, tentukan lokasi pengantaran, lalu pilih cara bayar.</p>
+                </div>
+                <div class="page-header__action">
+                    <a href="#/cart" class="btn btn-outline btn-sm"><i data-lucide="arrow-left" style="width:15px;height:15px;"></i> Keranjang</a>
+                </div>
+            </header>
+
             <div class="checkout-grid">
-                <div class="checkout-left gap-4" style="display: flex; flex-direction: column; gap: 1rem;">
-                    <!-- Ringkasan Pesanan (Order Summary) - Now First! -->
+                <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+
+                    <!-- 1. Ringkasan -->
                     <div class="card checkout-section">
                         <div class="card-body">
-                            <h2 class="text-xl font-heading mb-4 flex flex-center" style="margin: 0 0 1rem 0;"><span style="vertical-align:middle;">Ringkasan Pesanan</span></h2>
-                            <div class="cart-summary" style="margin-bottom: 4px; padding: 0 !important; position: static !important;">
-                                ${cartHtml}
+                            <div class="checkout-step">
+                                <span class="checkout-step__num">1</span>
+                                <span class="checkout-step__title">Ringkasan pesanan</span>
+                                <span class="badge badge-green" style="margin-left:auto;">${cart.length} barang</span>
                             </div>
-                            <div style="border-top: 1px solid var(--border-glass); margin: 4px 0; padding-top: 4px;"></div>
-                            <div class="flex flex-between text-sm" style="margin-bottom: 2px;">
-                                <span class="text-muted">Subtotal</span>
-                                <span class="font-semibold text-gray-800">${formatRupiah(total)}</span>
-                            </div>
-                            <div class="flex flex-between text-sm" style="margin-bottom: 4px;">
-                                <span class="text-muted">Ongkir</span>
-                                <span class="text-success font-semibold">Gratis</span>
-                            </div>
-                            <div class="flex flex-between text-base font-bold cart-summary-total" style="border-top: 1px dashed var(--border-glass); padding-top: 4px; margin-top: 4px;">
-                                <span>Total</span>
-                                <span class="text-primary">${formatRupiah(total)}</span>
+                            ${cartHtml}
+                            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+                                <div class="cart-summary-row"><span>Subtotal</span><span class="font-bold">${formatRupiah(total)}</span></div>
+                                <div class="cart-summary-row"><span>Ongkos kirim</span><span class="text-success font-bold">Gratis</span></div>
+                                <div class="cart-summary-total"><span>Total</span><span>${formatRupiah(total)}</span></div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Lokasi Pengiriman (Shipping Location) - Now Second! -->
+                    <!-- 2. Lokasi -->
                     <div class="card checkout-section">
                         <div class="card-body">
-                            <div class="flex justify-between align-center mb-4 pb-2 border-b" style="display: flex; justify-content: space-between; align-items: center;">
-                                <h2 class="text-xl font-heading font-bold text-gray-800 flex flex-center mb-0" style="margin: 0;"><span style="vertical-align:middle;">Lokasi Pengiriman</span></h2>
-                                <button type="button" id="btn-edit-address" class="btn btn-sm btn-outline px-3 py-1.5 font-semibold text-xs flex align-center" style="border-radius: var(--radius-sm); ${hasSavedAddress ? '' : 'display: none;'}"><i data-lucide="edit" class="w-3.5 h-3.5 mr-1 inline" style="display:inline-block; vertical-align:middle;"></i> <span style="vertical-align:middle;">Edit</span></button>
+                            <div class="checkout-step">
+                                <span class="checkout-step__num">2</span>
+                                <span class="checkout-step__title">Lokasi pengantaran</span>
+                                <button type="button" id="btn-edit-address" class="btn btn-sm btn-outline" style="margin-left:auto;${hasSavedAddress ? '' : 'display:none;'}">
+                                    <i data-lucide="pencil" style="width:13px;height:13px;"></i> Edit
+                                </button>
                             </div>
 
-                            <!-- Radio buttons (Always visible so user can choose method) -->
-                            <div class="form-group mb-4 pb-3 border-b border-gray-100">
-                                <label class="form-label font-bold text-sm block mb-2" style="color: var(--accent-primary);">Metode Penerimaan</label>
-                                <div class="flex flex-col gap-2">
-                                    <label class="flex align-center gap-2 cursor-pointer font-semibold text-sm">
-                                        <input type="radio" name="delivery_method" value="antar" checked style="width: 1.1rem; height: 1.1rem; cursor: pointer;"> Antar ke Ruangan
-                                    </label>
-                                    <label class="flex align-center gap-2 cursor-pointer font-semibold text-sm">
-                                        <input type="radio" name="delivery_method" value="ambil" style="width: 1.1rem; height: 1.1rem; cursor: pointer;"> Ambil Sendiri (di Ruangan Penjual)
-                                    </label>
-                                </div>
+                            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+                                <label class="choice-card">
+                                    <input type="radio" name="delivery_method" value="antar" checked>
+                                    <span><strong>Antar ke ruangan</strong><small>Diantar ke meja kerja Anda di gedung kantor</small></span>
+                                </label>
+                                <label class="choice-card">
+                                    <input type="radio" name="delivery_method" value="ambil">
+                                    <span><strong>Ambil sendiri</strong><small>Ambil langsung di ruangan penjual</small></span>
+                                </label>
                             </div>
 
-                            <!-- View Container (Read-Only) -->
-                            <div id="address-view-container" class="flex flex-col gap-3 ${hasSavedAddress ? '' : 'hidden'}" 
-                                 data-user-name="${user.name || ''}" 
-                                 data-user-phone="${user.phone || ''}" 
+                            <div id="address-view-container" style="display:flex;flex-direction:column;gap:8px;${hasSavedAddress ? '' : 'display:none;'}"
+                                 data-user-name="${user.name || ''}"
+                                 data-user-phone="${user.phone || ''}"
                                  data-user-address="${user.address || ''}"
-                                 data-seller-name="${seller.name || 'Penjual'}" 
-                                 data-seller-phone="${seller.phone || ''}" 
+                                 data-seller-name="${seller.name || 'Penjual'}"
+                                 data-seller-phone="${seller.phone || ''}"
                                  data-seller-address="${seller.address || ''}">
-                                <!-- Info will be dynamically inserted here by JavaScript based on selected radio -->
                             </div>
 
-                            <!-- Edit Container -->
-                            <div id="address-edit-container" class="${hasSavedAddress ? 'hidden' : ''} pt-2">
-                                <form id="checkout-address-form" class="flex flex-col gap-3">
-                                    <div class="form-group" style="margin: 0;">
-                                        <label class="text-xs font-semibold block mb-1">Nama Penerima</label>
-                                        <input type="text" id="checkout-name" class="form-input p-2 border rounded text-sm bg-white" style="width: 100%;" value="${user.name}" required>
+                            <div id="address-edit-container" class="${hasSavedAddress ? 'hidden' : ''}">
+                                <form id="checkout-address-form" style="display:flex;flex-direction:column;gap:12px;">
+                                    <div class="form-group" style="margin:0;">
+                                        <label class="form-label" for="checkout-name">Nama penerima</label>
+                                        <input type="text" id="checkout-name" class="form-input" value="${user.name || ''}" required>
                                     </div>
-                                    <div class="form-group" style="margin: 0;">
-                                        <label class="text-xs font-semibold block mb-1">No. HP / WhatsApp (Aktif)</label>
-                                        <input type="tel" id="checkout-phone" class="form-input p-2 border rounded text-sm bg-white" style="width: 100%;" value="${user.phone || ''}" required placeholder="Misal: 081234567890">
+                                    <div class="form-group" style="margin:0;">
+                                        <label class="form-label" for="checkout-phone">No. HP / WhatsApp aktif</label>
+                                        <input type="tel" id="checkout-phone" class="form-input" value="${user.phone || ''}" required placeholder="081234567890">
                                     </div>
-                                    
-                                    <div class="form-group" style="margin: 0;">
-                                        <label class="text-xs font-semibold block mb-1">Unit Eselon / Bagian Ruangan</label>
-                                        <input type="text" id="checkout-unit" class="form-input p-2 border rounded text-sm bg-white" style="width: 100%;" required placeholder="Bagian PEP Sekretariat Barenbang" value="${userUnit}">
+                                    <div class="form-group" style="margin:0;">
+                                        <label class="form-label" for="checkout-unit">Unit eselon / bagian ruangan</label>
+                                        <input type="text" id="checkout-unit" class="form-input" required placeholder="Bagian PEP Sekretariat Barenbang" value="${userUnit}">
                                     </div>
-                                    <div class="form-group" style="margin: 0;">
-                                        <label class="text-xs font-semibold block mb-1">Gedung</label>
-                                        <select id="checkout-building" class="form-select p-2 border rounded text-sm bg-white cursor-pointer" style="width: 100%;" required>
-                                            <option value="A">Gedung A</option>
-                                            <option value="B">Gedung B</option>
-                                        </select>
+                                    <div class="form-row" style="gap:12px;">
+                                        <div class="form-group" style="margin:0;">
+                                            <label class="form-label" for="checkout-building">Gedung</label>
+                                            <select id="checkout-building" class="form-select" required>
+                                                <option value="A">Gedung A</option>
+                                                <option value="B">Gedung B</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="margin:0;">
+                                            <label class="form-label" for="checkout-floor">Lantai</label>
+                                            <select id="checkout-floor" class="form-select" required>
+                                                ${[1,2,3,4,5,6,7,8].map(l => `<option value="${l}">Lantai ${l}</option>`).join('')}
+                                            </select>
+                                        </div>
                                     </div>
-                                    <div class="form-group" style="margin: 0;">
-                                        <label class="text-xs font-semibold block mb-1">Lantai</label>
-                                        <select id="checkout-floor" class="form-select p-2 border rounded text-sm bg-white cursor-pointer" style="width: 100%;" required>
-                                            ${[1,2,3,4,5,6,7,8].map(l => `<option value="${l}">Lantai ${l}</option>`).join('')}
-                                        </select>
-                                    </div>
-                                    
-                                    <div class="flex gap-2 justify-end mt-2">
-                                        <button type="button" id="btn-cancel-edit-address" class="btn btn-sm btn-outline py-1.5 px-3">Batal</button>
-                                        <button type="button" id="btn-save-address" class="btn btn-sm btn-primary py-1.5 px-4 font-semibold text-white">Selesai</button>
+                                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                                        <button type="button" id="btn-cancel-edit-address" class="btn btn-sm btn-outline">Batal</button>
+                                        <button type="button" id="btn-save-address" class="btn btn-sm btn-primary">Simpan alamat</button>
                                     </div>
                                 </form>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Metode Pembayaran (Payment Method) - Now Third! -->
+                    <!-- 3. Pembayaran -->
                     <div class="card checkout-section">
                         <div class="card-body">
-                            <h2 class="text-xl font-heading mb-4 checkout-section-title flex flex-center">Metode Pembayaran</h2>
-                            
-                            <!-- Hidden values or data attributes for JS to read -->
-                            <div class="grid grid-3 gap-4" id="payment-options-grid" data-default-method="${defaultMethod}">
+                            <div class="checkout-step">
+                                <span class="checkout-step__num">3</span>
+                                <span class="checkout-step__title">Metode pembayaran</span>
+                            </div>
+
+                            <div class="grid grid-3" id="payment-options-grid" data-default-method="${defaultMethod}" style="gap:10px;">
                                 ${showTransfer ? `
-                                <div class="payment-option card p-4 cursor-pointer border-2 rounded text-center ${defaultMethod === 'transfer' ? 'selected border-primary bg-blue-50' : 'border-gray-200'}" data-method="transfer">
-                                    <i data-lucide="credit-card" class="mx-auto mb-2 text-primary w-8 h-8"></i>
-                                    <div class="font-semibold text-sm">Transfer Bank</div>
+                                <div class="payment-option ${defaultMethod === 'transfer' ? 'selected' : ''}" data-method="transfer">
+                                    <i data-lucide="credit-card"></i>
+                                    <div>Transfer Bank</div>
                                 </div>
                                 ` : ''}
-                                
                                 ${showQris ? `
-                                <div class="payment-option card p-4 cursor-pointer border-2 rounded text-center ${defaultMethod === 'qris' ? 'selected border-primary bg-blue-50' : 'border-gray-200'}" data-method="qris">
-                                    <i data-lucide="qr-code" class="mx-auto mb-2 text-primary w-8 h-8"></i>
-                                    <div class="font-semibold text-sm">QRIS</div>
+                                <div class="payment-option ${defaultMethod === 'qris' ? 'selected' : ''}" data-method="qris">
+                                    <i data-lucide="qr-code"></i>
+                                    <div>QRIS</div>
                                 </div>
                                 ` : ''}
-                                
                                 ${showCod ? `
-                                <div class="payment-option card p-4 cursor-pointer border-2 rounded text-center ${defaultMethod === 'cod' ? 'selected border-primary bg-blue-50' : 'border-gray-200'}" data-method="cod">
-                                    <i data-lucide="banknote" class="mx-auto mb-2 text-primary w-8 h-8"></i>
-                                    <div class="font-semibold text-sm">COD</div>
+                                <div class="payment-option ${defaultMethod === 'cod' ? 'selected' : ''}" data-method="cod">
+                                    <i data-lucide="banknote"></i>
+                                    <div>COD</div>
                                 </div>
                                 ` : ''}
                             </div>
 
-                            <!-- Detail Pembayaran Container -->
-                            <div id="payment-details-container" class="mt-4 text-sm animate-fade-in" style="padding: 0 !important; border: none !important; background: transparent !important;"
+                            <div id="payment-details-container" style="margin-top:14px;font-size:13px;"
                                  data-bank-name="${sellerLapak.bankName || ''}"
                                  data-bank-no="${sellerLapak.bankAccNo || ''}"
                                  data-bank-user="${sellerLapak.bankAccName || ''}"
                                  data-qris-image="${sellerLapak.qrisImage || ''}">
-                                <!-- Will be filled dynamically by afterRender -->
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Right Side - Sticky Action Box -->
-                <div class="checkout-right">
-                    <div class="card sticky top-24">
-                        <div class="card-body text-center p-5">
-                            <div class="text-muted text-sm font-semibold mb-2">Total Pembayaran</div>
-                            <div class="text-3xl font-bold text-primary mb-4" style="font-size: 2rem;">${formatRupiah(total)}</div>
-                            <button id="btn-buat-pesanan" class="btn btn-primary btn-block btn-lg flex flex-center justify-center py-3 text-white font-semibold hover:shadow-lg transition-all" style="width: 100%;">
-                                Buat Pesanan <i data-lucide="arrow-right" class="ml-2 w-5 h-5 inline" style="display:inline-block; vertical-align:middle;"></i>
-                            </button>
-                        </div>
+                <aside>
+                    <div class="card checkout-total-card">
+                        <span class="form-label">Total pembayaran</span>
+                        <div class="checkout-total-value">${formatRupiah(total)}</div>
+                        <p class="form-hint" style="margin:6px 0 16px;">Sudah termasuk gratis ongkir ke ruangan kantor.</p>
+                        <button id="btn-buat-pesanan" class="btn btn-primary btn-block btn-lg">
+                            Buat pesanan <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                        </button>
+                        <p class="form-hint" style="margin-top:10px;text-align:center;">
+                            Penjual otomatis menerima rincian pesanan lewat WhatsApp.
+                        </p>
                     </div>
-                </div>
+                </aside>
             </div>
         </div>
     `;
@@ -254,8 +249,9 @@ export async function afterRender(params) {
     // Load seller information
     let seller = { name: 'Penjual', phone: '-', address: '-' };
     if (cart.length > 0) {
-        const firstProduct = await Store.getProduct(cart[0].productId);
+        const firstProduct = checkoutProductCache.get(cart[0].productId) || await Store.getProduct(cart[0].productId);
         if (firstProduct) {
+            checkoutProductCache.set(firstProduct.id, firstProduct);
             const sellerUser = await Store.getUser(firstProduct.sellerId);
             if (sellerUser) {
                 seller = sellerUser;
@@ -306,34 +302,34 @@ export async function afterRender(params) {
             }
 
             viewContainer.innerHTML = `
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">Nama Penerima</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold">${name || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
+                <div class="address-view-row">
+                    <span>Nama penerima</span>
+                    <span>${name || '<em style="color:var(--muted);font-weight:600;">Belum diisi</em>'}</span>
                 </div>
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">No. HP / WhatsApp</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold">${phone || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
+                <div class="address-view-row">
+                    <span>No. HP / WhatsApp</span>
+                    <span>${phone || '<em style="color:var(--muted);font-weight:600;">Belum diisi</em>'}</span>
                 </div>
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">Pengiriman</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold" style="min-height: 50px; white-space: pre-wrap;">${displayAddress || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
+                <div class="address-view-row">
+                    <span>Alamat pengantaran</span>
+                    <span style="white-space:pre-wrap;">${displayAddress || '<em style="color:var(--muted);font-weight:600;">Belum diisi</em>'}</span>
                 </div>
             `;
-            btnEditAddress.style.display = 'block';
+            btnEditAddress.style.display = 'inline-flex';
         } else {
             // Option "ambil"
             viewContainer.innerHTML = `
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">Nama Pemilik Warung</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold">${sName}</div>
+                <div class="address-view-row">
+                    <span>Nama pemilik warung</span>
+                    <span>${sName}</span>
                 </div>
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">No. HP / WhatsApp</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold">${sPhone}</div>
+                <div class="address-view-row">
+                    <span>No. HP / WhatsApp</span>
+                    <span>${sPhone}</span>
                 </div>
-                <div>
-                    <span class="font-bold text-xs block text-gray-500 mb-0.5">Pengambilan</span>
-                    <div class="p-2.5 border rounded-md bg-gray-50 text-gray-800 text-sm font-semibold" style="min-height: 50px; white-space: pre-wrap;">${sAddress}</div>
+                <div class="address-view-row">
+                    <span>Lokasi pengambilan</span>
+                    <span style="white-space:pre-wrap;">${sAddress}</span>
                 </div>
             `;
             btnEditAddress.style.display = 'none';
@@ -385,38 +381,32 @@ export async function afterRender(params) {
 
         if (method === 'transfer') {
             detailsContainer.innerHTML = `
-                <div class="font-semibold text-gray-800 mb-2"><i data-lucide="info" class="w-4 h-4 mr-1 inline" style="vertical-align:middle;"></i> <span style="vertical-align:middle;">Informasi Rekening Penjual:</span></div>
-                <div class="bank-details-grid text-sm font-semibold text-gray-700" style="display: grid; grid-template-columns: max-content 15px 1fr; gap: 6px 0; align-items: center; font-family: inherit;">
-                    <div style="white-space: nowrap;">Nama Bank</div>
-                    <div>:</div>
-                    <div class="text-gray-800" style="white-space: nowrap;">${bankName || '-'}</div>
-
-                    <div style="white-space: nowrap;">No. Rekening</div>
-                    <div>:</div>
-                    <div class="text-gray-800" style="white-space: nowrap;">${bankNo || '-'}</div>
-
-                    <div style="white-space: nowrap;">Nama Nasabah</div>
-                    <div>:</div>
-                    <div class="text-gray-800" style="white-space: nowrap;">${bankUser || '-'}</div>
+                <div class="panel" style="display:flex;flex-direction:column;gap:9px;">
+                    <div class="flex-between"><span class="form-label">Nama bank</span><strong style="font-size:13.5px;">${bankName || '-'}</strong></div>
+                    <div class="flex-between"><span class="form-label">No. rekening</span><strong style="font-size:13.5px;letter-spacing:.03em;">${bankNo || '-'}</strong></div>
+                    <div class="flex-between"><span class="form-label">Nama nasabah</span><strong style="font-size:13.5px;">${bankUser || '-'}</strong></div>
+                    <p class="form-hint" style="margin-top:2px;">Transfer sesuai total, lalu unggah bukti bayar saat membuat pesanan.</p>
                 </div>
             `;
         } else if (method === 'qris') {
             detailsContainer.innerHTML = `
-                <div class="font-semibold text-gray-800 mb-2"><i data-lucide="info" class="w-4 h-4 mr-1 inline" style="vertical-align:middle;"></i> <span style="vertical-align:middle;">Barcode QRIS Penjual:</span></div>
-                <div class="text-center pt-2">
+                <div class="panel" style="text-align:center;">
+                    <span class="form-label" style="display:block;margin-bottom:8px;">Barcode QRIS penjual</span>
                     ${qrisImage ? `
-                        <img src="${qrisImage}" alt="QRIS Penjual" style="max-width: 220px; border: 1.5px solid #e2e8f0; border-radius: 8px; margin: 0 auto; box-shadow: var(--shadow-sm);">
-                        <p class="text-xs text-muted mt-2">Scan kode QRIS di atas untuk melakukan pembayaran secara instan.</p>
+                        <img src="${qrisImage}" alt="QRIS penjual" style="max-width:220px;margin:0 auto 8px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px;">
+                        <p class="form-hint">Scan kode QRIS di atas, lalu unggah bukti bayar saat membuat pesanan.</p>
                     ` : `
-                        <div class="p-4 text-center text-muted text-xs font-semibold">Gambar QRIS tidak tersedia. Hubungi penjual saat pengambilan.</div>
+                        <p class="form-hint" style="padding:10px 0;">Gambar QRIS belum tersedia. Hubungi penjual saat pengambilan.</p>
                     `}
                 </div>
             `;
         } else {
             // COD
             detailsContainer.innerHTML = `
-                <div class="font-semibold text-gray-800 mb-1"><i data-lucide="info" class="w-4 h-4 mr-1 inline" style="vertical-align:middle;"></i> <span style="vertical-align:middle;">Bayar di Tempat (COD):</span></div>
-                <p class="text-xs text-muted">Pembayaran tunai dilakukan secara langsung ketika pesanan Anda diserahkan/diambil di ruangan.</p>
+                <div class="panel" style="display:flex;gap:10px;align-items:flex-start;">
+                    <i data-lucide="banknote" style="width:18px;height:18px;color:var(--green);flex:none;margin-top:2px;"></i>
+                    <p class="form-hint" style="margin:0;">Bayar tunai saat pesanan diserahkan atau diambil di ruangan penjual. Tidak perlu unggah bukti bayar.</p>
+                </div>
             `;
         }
         if (window.lucide) window.lucide.createIcons();
@@ -452,33 +442,43 @@ export async function afterRender(params) {
         }
 
         modalContainer.innerHTML = `
-            <div class="modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s ease-out;">
-                <div class="modal-content scale-in text-left" style="background:white;border-radius:12px;width:90%;max-width:440px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);overflow:hidden;padding: 20px;">
-                    <h3 class="text-lg font-bold text-gray-900 mb-2" style="font-family: var(--font-heading);">Bukti Pembayaran</h3>
-                    <p class="text-sm text-gray-600 mb-3">Silakan unggah struk pembayaran jika sudah transfer/scan QRIS. Atau, Anda dapat langsung pesan sekarang dan konfirmasi via WhatsApp.</p>
-                    
-                    <div style="margin-bottom: 15px;">
-                        <input type="file" id="payment-proof-file" accept="image/*" class="form-input p-2 border rounded text-sm bg-white" style="width: 100%; cursor: pointer;">
-                        <div id="payment-proof-preview-container" style="display: none; margin-top: 10px; text-align: center;">
-                            <img id="payment-proof-preview" style="max-width: 100%; max-height: 150px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border-glass);" />
+            <div class="modal-overlay" id="proof-overlay" style="position:fixed;inset:0;background:rgba(14,29,22,.55);backdrop-filter:blur(4px);z-index:9998;display:flex;align-items:center;justify-content:center;padding:18px;">
+                <div class="modal-content" style="width:100%;max-width:440px;max-height:88vh;overflow-y:auto;padding:22px;border:1px solid var(--line);border-radius:22px;background:var(--paper);box-shadow:var(--shadow-lg);">
+                    <div class="modal-header">
+                        <div>
+                            <span class="eyebrow">Konfirmasi bayar</span>
+                            <h3 style="font-family:var(--font-heading);font-size:23px;font-weight:600;margin-top:2px;">Bukti pembayaran</h3>
                         </div>
-                    </div>
-                    
-                    <div class="flex flex-col gap-2 pt-2 border-t border-gray-100">
-                        <button type="button" id="btn-submit-proof" class="btn btn-primary w-full py-2.5 font-semibold text-white" style="border-radius: 6px; opacity: 0.5; cursor: not-allowed;" disabled>
-                            Kirim dengan Bukti Bayar
+                        <button type="button" id="btn-cancel-proof" class="btn-icon" aria-label="Tutup" style="width:34px;height:34px;">
+                            <i data-lucide="x" style="width:18px;height:18px;"></i>
                         </button>
-                        <button type="button" id="btn-skip-proof" class="btn btn-outline w-full py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" style="border-radius: 6px; border: 1px solid #d1d5db;">
-                            Pesan Dulu (Kirim Bukti via WhatsApp)
+                    </div>
+
+                    <p class="form-hint" style="margin-bottom:14px;">Unggah struk transfer/QRIS agar penjual bisa langsung memverifikasi. Bisa juga pesan dulu, lalu kirim bukti lewat WhatsApp.</p>
+
+                    <label for="payment-proof-file" id="proof-drop" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:22px 16px;border:1.5px dashed var(--line-strong);border-radius:14px;background:var(--paper-2);text-align:center;cursor:pointer;">
+                        <i data-lucide="image-plus" style="width:26px;height:26px;color:var(--green);"></i>
+                        <strong style="font-size:13.5px;color:var(--ink);">Pilih foto bukti bayar</strong>
+                        <span style="font-size:11.5px;color:var(--muted);">JPG atau PNG, otomatis dikompres</span>
+                    </label>
+                    <input type="file" id="payment-proof-file" accept="image/*" style="display:none;">
+
+                    <div id="payment-proof-preview-container" style="display:none;margin-top:12px;text-align:center;">
+                        <img id="payment-proof-preview" style="max-width:100%;max-height:170px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;">
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+                        <button type="button" id="btn-submit-proof" class="btn btn-primary btn-block" disabled style="opacity:.5;">
+                            Kirim dengan bukti bayar
+                        </button>
+                        <button type="button" id="btn-skip-proof" class="btn btn-outline btn-block">
+                            Pesan dulu, kirim bukti via WhatsApp
                         </button>
                         ${isCodAvailable ? `
-                        <button type="button" id="btn-switch-cod" class="text-xs text-primary font-semibold hover:underline text-center py-1" style="background:none; border:none; cursor:pointer;">
-                            Ganti Metode ke COD (Bayar di Tempat)
+                        <button type="button" id="btn-switch-cod" class="btn btn-ghost btn-sm" style="justify-content:center;">
+                            Ganti ke COD (bayar di tempat)
                         </button>
                         ` : ''}
-                        <button type="button" id="btn-cancel-proof" class="text-xs text-gray-400 hover:text-gray-600 text-center py-1 mt-1" style="background:none; border:none; cursor:pointer;">
-                            Batal
-                        </button>
                     </div>
                 </div>
             </div>
@@ -629,7 +629,11 @@ export async function afterRender(params) {
 
             // Group by seller with robust fallbacks
             for (const cartItem of cart) {
-                const product = await Store.getProduct(cartItem.productId);
+                let product = checkoutProductCache.get(cartItem.productId);
+                if (product === undefined) {
+                    product = await Store.getProduct(cartItem.productId);
+                    checkoutProductCache.set(cartItem.productId, product);
+                }
                 const sId = product?.sellerId || seller?.id || 'default_seller';
                 if (!sellerItems[sId]) {
                     sellerItems[sId] = [];

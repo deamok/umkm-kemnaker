@@ -1,6 +1,6 @@
-import { db } from './firebase-init.js';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, addDoc, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
-import { generateId } from './utils.js';
+import { db } from './firebase-init.js?v=24';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, addDoc, onSnapshot, increment, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+import { generateId } from './utils.js?v=24';
 
 const Store = {
   KEYS: {
@@ -147,9 +147,10 @@ const Store = {
     const docSnap = await getDoc(docRef);
     return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } : null;
   },
-  async getAllOrders() {
-    const snapshot = await getDocs(collection(db, this.KEYS.ORDERS));
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  async getOrderCount() {
+    // Menghitung jumlah dokumen di server, tanpa mengunduh seluruh pesanan.
+    const snapshot = await getCountFromServer(collection(db, this.KEYS.ORDERS));
+    return snapshot.data().count;
   },
 
   // Users

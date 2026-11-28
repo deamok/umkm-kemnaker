@@ -176,11 +176,25 @@ volumes:
 ## 6. Panduan Menjalankan & Deployment
 
 ### Menjalankan di Lokal (Development)
-1. Jalankan `jalankan_lokal.bat` atau jalankan web server lokal (misal: Python HTTP Server atau VS Code Live Server):
+1. Jalankan `jalankan_lokal.bat`, atau dari terminal:
    ```powershell
-   python -m http.server 8000
+   python serve.py 3000
    ```
-2. Buka browser pada `http://localhost:8000`.
+   `serve.py` mematikan cache browser (perubahan JS/CSS langsung terlihat) dan
+   mendengarkan di semua antarmuka jaringan.
+2. Buka `http://127.0.0.1:3000` di laptop.
+3. **Melihat dari HP** yang tersambung ke Wi-Fi yang sama: buka alamat LAN yang
+   dicetak server, misalnya `http://192.168.1.26:3000`. Jika tidak bisa dibuka,
+   izinkan `python.exe` pada Windows Firewall (Private/Public) untuk port 3000,
+   dan pastikan Wi-Fi HP tidak memakai *client isolation*.
+   Butuh hanya lokal di laptop? Jalankan `python serve.py 3000 127.0.0.1`.
+4. Ingin membuka di HP tanpa mengetik alamat? Buat QR code:
+   ```powershell
+   pip install segno
+   python buat_qr.py
+   ```
+   Lalu pindai `qr-lokal.png` dari layar laptop. Skrip ini otomatis memakai IP
+   LAN laptop dan port 3000 (bisa diganti: `python buat_qr.py 8080`).
 
 ### Deployment ke Server VPS / Lokal (Docker)
 Jalankan script deployment otomatis dengan Python:

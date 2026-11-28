@@ -4,6 +4,7 @@
 Dockerfile
 docker-compose.yml
 backups/
+.shots/
 *.zip
 *.tar.gz
 *.py
@@ -13,3 +14,4 @@ backups/
 .env
 __pycache__/
 *.tmp
+qr-lokal.png

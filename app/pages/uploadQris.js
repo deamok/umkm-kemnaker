@@ -1,17 +1,17 @@
-import Store from '../store.js';
-import Router from '../router.js';
-import { formatRupiah, showToast, escapeHtml } from '../utils.js';
+import Store from '../store.js?v=24';
+import Router from '../router.js?v=24';
+import { formatRupiah, showToast, escapeHtml } from '../utils.js?v=24';
 
 export async function render(params) {
     const orderId = params?.orderId || Router.getParams()?.orderId || '';
 
     if (!orderId) {
         return `
-            <div class="container mt-5 mb-5" style="max-width: 600px;">
-                <div class="card p-4 text-center">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">⚠️</div>
-                    <h2 class="text-xl font-bold mb-2">Parameter Pesanan Tidak Ditemukan</h2>
-                    <p class="text-muted mb-4">Link ini membutuhkan parameter No. Pesanan yang valid dari notifikasi WhatsApp.</p>
+            <div class="container mt-6 mb-10">
+                <div class="card mx-auto text-center" style="max-width: 520px; padding: 38px 28px;">
+                    <div class="empty-state-icon mx-auto" style="margin: 0 auto 16px;"><i data-lucide="link-2-off" class="w-8 h-8"></i></div>
+                    <h2 class="text-2xl" style="margin-bottom: 8px;">Parameter Pesanan Tidak Ditemukan</h2>
+                    <p class="text-muted mb-5">Link ini membutuhkan parameter No. Pesanan yang valid dari notifikasi WhatsApp.</p>
                     <a href="#/" class="btn btn-primary">Kembali ke Beranda</a>
                 </div>
             </div>
@@ -21,11 +21,11 @@ export async function render(params) {
     const order = await Store.getOrder(orderId);
     if (!order) {
         return `
-            <div class="container mt-5 mb-5" style="max-width: 600px;">
-                <div class="card p-4 text-center">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">🔍</div>
-                    <h2 class="text-xl font-bold mb-2">Pesanan Tidak Ditemukan</h2>
-                    <p class="text-muted mb-4">Pesanan dengan nomor <strong>#${escapeHtml(orderId)}</strong> tidak ditemukan di database.</p>
+            <div class="container mt-6 mb-10">
+                <div class="card mx-auto text-center" style="max-width: 520px; padding: 38px 28px;">
+                    <div class="empty-state-icon mx-auto" style="margin: 0 auto 16px;"><i data-lucide="search-x" class="w-8 h-8"></i></div>
+                    <h2 class="text-2xl" style="margin-bottom: 8px;">Pesanan Tidak Ditemukan</h2>
+                    <p class="text-muted mb-5">Pesanan dengan nomor <strong>#${escapeHtml(orderId)}</strong> tidak ditemukan di database.</p>
                     <a href="#/" class="btn btn-primary">Kembali ke Beranda</a>
                 </div>
             </div>
@@ -48,97 +48,567 @@ export async function render(params) {
         if (match) buyerPhone = match[0];
     }
 
-    const itemListHtml = (order.items || []).map((it, idx) => `
-        <div class="flex justify-between items-center py-2 border-b text-sm" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9;">
-            <div>
-                <span class="font-semibold text-gray-800">${idx + 1}. ${escapeHtml(it.name)}</span>
-                <span class="text-muted text-xs block">(${it.qty}x @ ${formatRupiah(it.price)})</span>
-            </div>
-            <div class="font-bold text-gray-700">
-                ${formatRupiah(it.price * it.qty)}
-            </div>
+    const buyerInitial = buyerName.trim().charAt(0).toUpperCase() || 'P';
+    const items = order.items || [];
+    const itemListHtml = items.map((it, idx) => `
+        <div class="qris-item">
+            <span class="qris-item__num">${idx + 1}</span>
+            <span class="qris-item__info">
+                <strong>${escapeHtml(it.name)}</strong>
+                <small>${it.qty}x @ ${formatRupiah(it.price)}</small>
+            </span>
+            <span class="qris-item__price">${formatRupiah(it.price * it.qty)}</span>
         </div>
     `).join('');
 
     const hasPreviousQris = !!order.qrisNominalImage;
 
     return `
-        <div class="container mt-4 mb-5" style="max-width: 640px;">
-            <div class="card shadow-md" style="border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; background: #ffffff;">
-                <!-- Header -->
-                <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 1.5rem; text-align: center;">
-                    <div style="font-size: 2rem; margin-bottom: 0.25rem;">🏪</div>
-                    <h1 class="text-xl font-bold" style="margin: 0; color: #ffffff;">TerasMOWI — Kirim QRIS Nominal</h1>
-                    <p style="margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.9;">Kirim gambar QRIS dengan nominal tagihan pas ke WhatsApp pembeli</p>
+        <style>
+            .qris-seller-page { padding: 24px 24px 54px; }
+            .qris-seller-page .qris-seller__head,
+            .qris-seller-page .qris-steps,
+            .qris-seller-page .qris-seller-layout { max-width: 980px; margin-left: auto; margin-right: auto; }
+            .qris-seller-page .qris-seller__head { margin-bottom: 18px; }
+            .qris-seller-page .page-header__action .badge svg { width: 13px; height: 13px; }
+            .qris-seller-page .eyebrow svg { width: 14px; height: 14px; }
+
+            .qris-seller-page .qris-steps {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 9px;
+                margin-bottom: 20px;
+                padding: 0;
+                list-style: none;
+            }
+            .qris-seller-page .qris-steps li {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                min-width: 0;
+                padding: 11px 13px;
+                border: 1px solid var(--line);
+                border-radius: var(--radius-md);
+                background: var(--paper);
+            }
+            .qris-seller-page .qris-steps__num {
+                display: inline-flex;
+                width: 26px;
+                height: 26px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 50%;
+                background: var(--bg-deep);
+                color: var(--muted);
+                font-size: 12px;
+                font-weight: 800;
+            }
+            .qris-seller-page .qris-steps__num svg { width: 14px; height: 14px; }
+            .qris-seller-page .qris-steps strong {
+                display: block;
+                overflow: hidden;
+                color: var(--ink-2);
+                font-size: 12.5px;
+                font-weight: 800;
+                line-height: 1.25;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .qris-seller-page .qris-steps small {
+                display: block;
+                overflow: hidden;
+                color: var(--muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .qris-seller-page .qris-steps li.is-done { border-color: var(--green-soft); background: var(--green-wash); }
+            .qris-seller-page .qris-steps li.is-done .qris-steps__num { background: var(--green); color: var(--paper); }
+            .qris-seller-page .qris-steps li.is-current { border-color: rgba(232, 163, 62, 0.55); background: var(--gold-soft); }
+            .qris-seller-page .qris-steps li.is-current .qris-steps__num { background: var(--gold); color: #3b2a10; }
+            .qris-seller-page .qris-steps li.is-current strong { color: var(--ink); }
+
+            .qris-seller-page .qris-seller-layout {
+                display: grid;
+                grid-template-columns: minmax(0, 370px) minmax(0, 1fr);
+                gap: 20px;
+                align-items: start;
+            }
+
+            .qris-seller-page .qris-summary {
+                position: sticky;
+                top: calc(var(--nav-h) + 18px);
+                padding: 22px;
+            }
+            .qris-seller-page .qris-card-head {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 12px;
+                margin-bottom: 14px;
+            }
+            .qris-seller-page .qris-card-head h2 {
+                margin-top: 3px;
+                font-family: var(--font-heading);
+                font-size: 22px;
+                font-weight: 600;
+                letter-spacing: -0.02em;
+                line-height: 1.2;
+            }
+            .qris-seller-page .qris-card-head__icon {
+                display: inline-flex;
+                width: 38px;
+                height: 38px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 11px;
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+            }
+            .qris-seller-page .qris-card-head__icon svg { width: 18px; height: 18px; }
+
+            .qris-seller-page .qris-total {
+                position: relative;
+                overflow: hidden;
+                padding: 18px;
+                border-radius: var(--radius-lg);
+                background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+                color: #fbf2df;
+                box-shadow: 0 12px 30px rgba(19, 59, 45, 0.18);
+            }
+            .qris-seller-page .qris-total::after {
+                content: '';
+                position: absolute;
+                top: -54px;
+                right: -46px;
+                width: 150px;
+                height: 150px;
+                border-radius: 50%;
+                background: rgba(232, 163, 62, 0.17);
+            }
+            .qris-seller-page .qris-total__label {
+                position: relative;
+                z-index: 1;
+                display: block;
+                color: var(--gold-bright);
+                font-size: 11.5px;
+                font-weight: 800;
+                letter-spacing: 0.13em;
+                text-transform: uppercase;
+            }
+            .qris-seller-page .qris-total__value {
+                position: relative;
+                z-index: 1;
+                margin: 3px 0 8px;
+                font-family: var(--font-heading);
+                font-size: clamp(34px, 4vw, 44px);
+                font-weight: 600;
+                letter-spacing: -0.035em;
+                line-height: 1.08;
+                color: #fbf2df;
+            }
+            .qris-seller-page .qris-total .badge {
+                position: relative;
+                z-index: 1;
+                border: 1px solid rgba(232, 163, 62, 0.35);
+                background: rgba(232, 163, 62, 0.16);
+                color: var(--gold-bright);
+            }
+            .qris-seller-page .qris-total__note {
+                position: relative;
+                z-index: 1;
+                margin-top: 9px;
+                color: rgba(251, 242, 223, 0.72);
+                font-size: 11.5px;
+                line-height: 1.45;
+            }
+
+            .qris-seller-page .qris-buyer {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                margin-top: 15px;
+                padding: 11px 12px;
+                border: 1px solid var(--line);
+                border-radius: var(--radius-md);
+                background: var(--paper-2);
+            }
+            .qris-seller-page .qris-buyer__avatar {
+                display: inline-flex;
+                width: 38px;
+                height: 38px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 12px;
+                background: var(--green-soft);
+                color: var(--green);
+                font-family: var(--font-heading);
+                font-size: 16px;
+                font-weight: 600;
+            }
+            .qris-seller-page .qris-buyer__info { min-width: 0; }
+            .qris-seller-page .qris-buyer__info strong {
+                display: block;
+                overflow: hidden;
+                color: var(--ink);
+                font-size: 13px;
+                font-weight: 800;
+                line-height: 1.3;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .qris-seller-page .qris-buyer__info span {
+                display: block;
+                overflow: hidden;
+                color: var(--muted);
+                font-size: 11px;
+                font-weight: 600;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .qris-seller-page .qris-address {
+                display: flex;
+                gap: 8px;
+                margin-top: 10px;
+                padding: 0 2px;
+                color: var(--muted);
+                font-size: 11.5px;
+                line-height: 1.5;
+            }
+            .qris-seller-page .qris-address svg { width: 14px; height: 14px; flex: none; margin-top: 1px; color: var(--gold-deep); }
+            .qris-seller-page .qris-address strong { color: var(--ink-2); font-weight: 700; }
+
+            .qris-seller-page .qris-items-head {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 10px;
+                margin-bottom: 5px;
+            }
+            .qris-seller-page .qris-items-head h3 { color: var(--ink); font-size: 13.5px; font-weight: 800; }
+            .qris-seller-page .qris-items-head span { color: var(--muted); font-size: 11px; font-weight: 700; }
+
+            .qris-seller-page .qris-items { display: flex; flex-direction: column; }
+            .qris-seller-page .qris-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 9px 0;
+                border-bottom: 1px dashed var(--line);
+            }
+            .qris-seller-page .qris-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+            .qris-seller-page .qris-item__num {
+                display: inline-flex;
+                width: 23px;
+                height: 23px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 8px;
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+                font-size: 11.5px;
+                font-weight: 800;
+            }
+            .qris-seller-page .qris-item__info { flex: 1; min-width: 0; }
+            .qris-seller-page .qris-item__info strong {
+                display: block;
+                overflow: hidden;
+                color: var(--ink);
+                font-size: 12.5px;
+                font-weight: 700;
+                line-height: 1.35;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .qris-seller-page .qris-item__info small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+            .qris-seller-page .qris-item__price {
+                flex: none;
+                color: var(--ink-2);
+                font-size: 12px;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+
+            .qris-seller-page .qris-upload { padding: 22px; }
+            .qris-seller-page .qris-alert {
+                display: flex;
+                gap: 10px;
+                margin-bottom: 14px;
+                padding: 11px 13px;
+                border: 1px solid rgba(232, 163, 62, 0.45);
+                border-radius: var(--radius-md);
+                background: var(--gold-soft);
+            }
+            .qris-seller-page .qris-alert svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: var(--gold-deep); }
+            .qris-seller-page .qris-alert strong { display: block; color: #80561b; font-size: 12px; font-weight: 800; }
+            .qris-seller-page .qris-alert p { color: #936018; font-size: 11.5px; line-height: 1.5; }
+
+            .qris-seller-page .qris-drop {
+                margin-top: 4px;
+                padding: 20px;
+                border: 2px dashed var(--line-strong);
+                border-radius: var(--radius-lg);
+                background: var(--paper-2);
+                text-align: center;
+                cursor: pointer;
+                transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+            }
+            .qris-seller-page .qris-drop:hover {
+                border-color: var(--green);
+                background: var(--green-wash);
+                box-shadow: var(--shadow-glow);
+            }
+            .qris-seller-page .qris-drop__placeholder {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 5px;
+                padding: 6px 4px;
+            }
+            .qris-seller-page .qris-drop__icon {
+                display: flex;
+                width: 60px;
+                height: 60px;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: 4px;
+                border-radius: 50%;
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+            }
+            .qris-seller-page .qris-drop__icon svg { width: 27px; height: 27px; }
+            .qris-seller-page .qris-drop__placeholder strong {
+                color: var(--ink);
+                font-family: var(--font-heading);
+                font-size: 19px;
+                font-weight: 600;
+                letter-spacing: -0.02em;
+            }
+            .qris-seller-page .qris-drop__hint { max-width: 320px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+            .qris-seller-page .qris-drop__placeholder .badge { margin-top: 3px; }
+
+            .qris-seller-page .qris-preview { display: block; }
+            .qris-seller-page .qris-preview__frame {
+                display: inline-block;
+                max-width: 100%;
+                padding: 9px;
+                border: 1px solid var(--line);
+                border-radius: var(--radius-md);
+                background: var(--paper);
+                box-shadow: var(--shadow-sm);
+            }
+            .qris-seller-page #preview-image {
+                display: block;
+                max-width: 100%;
+                max-height: 270px;
+                margin: 0 auto;
+                border-radius: 9px;
+                object-fit: contain;
+            }
+            .qris-seller-page .qris-preview__meta {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 9px;
+                flex-wrap: wrap;
+                margin-top: 11px;
+            }
+            .qris-seller-page .qris-preview__meta .badge svg { width: 12px; height: 12px; }
+
+            .qris-seller-page .qris-submit { margin-top: 16px; }
+            .qris-seller-page .qris-secure {
+                display: flex;
+                align-items: flex-start;
+                justify-content: center;
+                gap: 7px;
+                margin-top: 11px;
+                color: var(--muted);
+                font-size: 11.5px;
+                line-height: 1.5;
+                text-align: center;
+            }
+            .qris-seller-page .qris-secure svg { width: 13px; height: 13px; flex: none; margin-top: 1px; color: var(--green-2); }
+
+            .qris-seller-page .qris-success {
+                display: flex;
+                align-items: flex-start;
+                gap: 11px;
+                margin-top: 14px;
+                padding: 13px 14px;
+                border: 1px solid var(--green-soft);
+                border-radius: var(--radius-md);
+                background: var(--green-wash);
+                text-align: left;
+            }
+            .qris-seller-page .qris-success__icon {
+                display: inline-flex;
+                width: 34px;
+                height: 34px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 50%;
+                background: var(--green);
+                color: var(--paper);
+            }
+            .qris-seller-page .qris-success__icon svg { width: 17px; height: 17px; }
+            .qris-seller-page .qris-success > div > strong { display: block; color: var(--green-dark); font-size: 13px; font-weight: 800; }
+            .qris-seller-page .qris-success p { margin-top: 2px; color: var(--green-2); font-size: 11.5px; line-height: 1.55; }
+
+            @media (max-width: 760px) {
+                .qris-seller-page .qris-seller__head { flex-direction: column; align-items: flex-start; }
+                .qris-seller-page .qris-seller__head .page-header__action { width: 100%; }
+            }
+
+            @media (max-width: 900px) {
+                .qris-seller-page .qris-seller-layout { grid-template-columns: minmax(0, 1fr); }
+                .qris-seller-page .qris-summary { position: static; }
+            }
+
+            @media (max-width: 640px) {
+                .qris-seller-page { padding: 16px 16px 34px; }
+                .qris-seller-page .qris-steps { gap: 6px; margin-bottom: 14px; }
+                .qris-seller-page .qris-steps li { padding: 9px 8px; gap: 7px; }
+                .qris-seller-page .qris-steps__num { width: 23px; height: 23px; font-size: 11px; }
+                .qris-seller-page .qris-steps strong { font-size: 11.5px; white-space: normal; }
+                .qris-seller-page .qris-steps small { display: none; }
+                .qris-seller-page .qris-summary,
+                .qris-seller-page .qris-upload { padding: 17px; }
+                .qris-seller-page .qris-total__value { font-size: 36px; }
+                .qris-seller-page .qris-card-head h2 { font-size: 20px; }
+                .qris-seller-page .qris-drop { padding: 15px; }
+                .qris-seller-page .qris-drop__icon { width: 52px; height: 52px; }
+                .qris-seller-page .qris-drop__placeholder strong { font-size: 17px; }
+            }
+        </style>
+
+        <div class="qris-seller-page container fade-in">
+            <div class="page-header qris-seller__head">
+                <div class="page-header__main">
+                    <span class="eyebrow"><i data-lucide="store"></i> Panel Penjual</span>
+                    <h1>Kirim QRIS Nominal</h1>
+                    <p class="page-header__description">Buat kode QRIS sebesar total tagihan, unggah gambarnya di sini, lalu pembeli menerima tautan pembayaran lewat WhatsApp.</p>
                 </div>
+                <div class="page-header__action">
+                    <span class="badge badge-gold"><i data-lucide="clock"></i> Menunggu pembayaran</span>
+                    <a href="#/dashboard" class="btn btn-outline btn-sm"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+                </div>
+            </div>
 
-                <div class="card-body p-4" style="padding: 1.5rem;">
-                    <!-- Rincian Pesanan -->
-                    <div style="background: #f8fafc; border-radius: 12px; padding: 1rem; margin-bottom: 1.25rem; border: 1px solid #e2e8f0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                            <span class="text-xs text-muted font-bold uppercase tracking-wider">No. Pesanan</span>
-                            <span class="font-bold text-primary" style="font-family: monospace; font-size: 1rem;">#${escapeHtml(order.id)}</span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.875rem;">
-                            <span class="text-muted">👤 Pembeli:</span>
-                            <span class="font-semibold text-gray-800">${escapeHtml(buyerName)} ${buyerPhone ? `(${escapeHtml(buyerPhone)})` : ''}</span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem; font-size: 0.875rem;">
-                            <span class="text-muted">📍 Pengiriman:</span>
-                            <span class="font-semibold text-gray-800 text-right" style="max-width: 65%;">${escapeHtml(order.address || '-')}</span>
-                        </div>
+            <ol class="qris-steps" aria-label="Langkah pengiriman QRIS">
+                <li class="is-done">
+                    <span class="qris-steps__num"><i data-lucide="check"></i></span>
+                    <div><strong>Periksa pesanan</strong><small>Nominal &amp; rincian</small></div>
+                </li>
+                <li class="is-current">
+                    <span class="qris-steps__num">2</span>
+                    <div><strong>Unggah QRIS</strong><small>Gambar nominal pas</small></div>
+                </li>
+                <li>
+                    <span class="qris-steps__num">3</span>
+                    <div><strong>Kirim ke pembeli</strong><small>Otomatis via WhatsApp</small></div>
+                </li>
+            </ol>
 
-                        <!-- Item list -->
-                        <div class="mt-2 pt-2" style="border-top: 1px dashed #cbd5e1;">
-                            ${itemListHtml}
+            <div class="qris-seller-layout">
+                <!-- Ringkasan Pesanan -->
+                <section class="card qris-summary" aria-label="Ringkasan pesanan">
+                    <div class="qris-card-head">
+                        <div>
+                            <span class="eyebrow">Ringkasan pesanan</span>
+                            <h2>Tagihan pembeli</h2>
                         </div>
+                        <span class="qris-card-head__icon" aria-hidden="true"><i data-lucide="receipt-text"></i></span>
                     </div>
 
-                    <!-- Highlight Total Bayar -->
-                    <div style="background: #ecfdf5; border: 2px dashed #10b981; border-radius: 12px; padding: 1rem; text-align: center; margin-bottom: 1.5rem;">
-                        <div class="text-xs text-emerald-700 font-bold uppercase tracking-wider mb-1">TOTAL NOMINAL YANG HARUS DIBAYAR</div>
-                        <div style="font-size: 2rem; font-weight: 800; color: #047857; letter-spacing: -0.5px;">
-                            ${formatRupiah(order.totalPrice)}
+                    <div class="qris-total">
+                        <span class="qris-total__label">Total tagihan</span>
+                        <div class="qris-total__value">${formatRupiah(order.totalPrice)}</div>
+                        <span class="badge">Nominal pas</span>
+                        <p class="qris-total__note">Buat kode QRIS di m-Banking / aplikasi pembayaran sebesar nominal ini.</p>
+                    </div>
+
+                    <div class="qris-buyer">
+                        <span class="qris-buyer__avatar" aria-hidden="true">${escapeHtml(buyerInitial)}</span>
+                        <span class="qris-buyer__info">
+                            <strong>${escapeHtml(buyerName)}</strong>
+                            <span>${buyerPhone ? escapeHtml(buyerPhone) : 'Pembeli UMKM Kemnaker'}</span>
+                        </span>
+                    </div>
+
+                    <div class="qris-address">
+                        <i data-lucide="map-pin"></i>
+                        <span><strong>Antar ke:</strong> ${escapeHtml(order.address || '-')}</span>
+                    </div>
+
+                    <div class="divider" style="margin: 14px 0 11px;"></div>
+
+                    <div class="qris-items-head">
+                        <h3>Rincian item</h3>
+                        <span class="badge badge-outline">#${escapeHtml(order.id)}</span>
+                    </div>
+                    <div class="qris-items">
+                        ${itemListHtml || '<p class="text-xs text-muted" style="padding: 6px 0;">Tidak ada rincian item.</p>'}
+                    </div>
+                </section>
+
+                <!-- Unggah QRIS -->
+                <section class="card qris-upload" aria-label="Unggah gambar QRIS">
+                    <div class="qris-card-head">
+                        <div>
+                            <span class="eyebrow">Langkah 2 dari 3</span>
+                            <h2>Unggah gambar QRIS</h2>
                         </div>
-                        <div class="text-xs text-emerald-600 mt-1">
-                            💡 Buat kode QRIS di m-Banking / aplikasi pembayaran Anda sebesar nominal di atas
-                        </div>
+                        <span class="qris-card-head__icon" aria-hidden="true"><i data-lucide="qr-code"></i></span>
                     </div>
 
                     ${hasPreviousQris ? `
-                        <div style="background: #fef3c7; border: 1px solid #fde68a; border-radius: 8px; padding: 0.75rem; margin-bottom: 1.25rem; font-size: 0.85rem; color: #92400e;">
-                            ℹ️ <strong>Perhatian:</strong> QRIS nominal sudah pernah dikirimkan sebelumnya untuk pesanan ini. Mengirim ulang akan memperbarui dan mengirimkan QRIS baru ke WhatsApp pembeli dan tim TerasMOWI.
+                        <div class="qris-alert">
+                            <i data-lucide="alert-circle"></i>
+                            <div>
+                                <strong>QRIS nominal sudah pernah dikirim</strong>
+                                <p>Mengirim ulang akan memperbarui dan mengirimkan QRIS baru ke WhatsApp pembeli serta tim TerasMOWI.</p>
+                            </div>
                         </div>
                     ` : ''}
 
-                    <!-- Form Upload QRIS -->
-                    <div class="mb-4">
-                        <label class="block font-bold text-sm text-gray-700 mb-2" style="display: block; margin-bottom: 0.5rem;">
-                            📸 Pilih / Foto Gambar QRIS dengan Nominal:
-                        </label>
-                        
-                        <div id="drop-area" style="border: 2px dashed #94a3b8; border-radius: 12px; padding: 1.5rem; text-align: center; cursor: pointer; background: #f8fafc; transition: all 0.2s;">
-                            <input type="file" id="input-qris-image" accept="image/*" style="display: none;">
-                            <div id="placeholder-upload">
-                                <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📷</div>
-                                <div class="font-bold text-sm text-gray-700">Klik di sini untuk Memilih atau Foto QRIS</div>
-                                <div class="text-xs text-muted mt-1">Format JPG, PNG (Maks 5 MB)</div>
+                    <div id="drop-area" class="qris-drop" role="button" tabindex="0" aria-label="Pilih atau foto gambar QRIS">
+                        <input type="file" id="input-qris-image" accept="image/*" style="display: none;">
+                        <div id="placeholder-upload" class="qris-drop__placeholder">
+                            <span class="qris-drop__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+                            <strong>Pilih foto QRIS</strong>
+                            <span class="qris-drop__hint">Ketuk area ini untuk membuka galeri atau kamera ponsel Anda.</span>
+                            <span class="badge badge-outline">JPG / PNG · maks 5 MB</span>
+                        </div>
+                        <div id="preview-container" class="qris-preview" style="display: none;">
+                            <div class="qris-preview__frame">
+                                <img id="preview-image" src="" alt="Pratinjau QRIS nominal">
                             </div>
-                            <div id="preview-container" style="display: none; margin-top: 0.5rem;">
-                                <img id="preview-image" src="" alt="Preview QRIS" style="max-height: 260px; max-width: 100%; border-radius: 8px; margin: 0 auto; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e2e8f0;">
-                                <div class="text-xs text-emerald-600 font-bold mt-2">✓ Gambar siap dikirim</div>
-                                <button type="button" id="btn-reselect" class="btn btn-sm btn-outline mt-2 text-xs" style="padding: 4px 10px;">Ganti Gambar</button>
+                            <div class="qris-preview__meta">
+                                <span class="badge badge-green"><i data-lucide="check"></i> Gambar siap dikirim</span>
+                                <button type="button" id="btn-reselect" class="btn btn-sm btn-outline">
+                                    <i data-lucide="refresh-cw"></i> Ganti gambar
+                                </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tombol Aksi -->
-                    <button type="button" id="btn-submit-qris" class="btn btn-primary btn-block py-3 text-base font-bold" style="width: 100%; border-radius: 10px; background: #10b981; border-color: #10b981;" disabled>
-                        🚀 Kirim QRIS ke Pembeli & Tim TerasMOWI
+                    <button type="button" id="btn-submit-qris" class="btn btn-primary btn-lg btn-block qris-submit" disabled>
+                        <i data-lucide="send"></i> Kirim QRIS ke Pembeli &amp; Tim
                     </button>
 
-                    <div id="status-result" class="mt-4 text-center text-sm" style="display: none;"></div>
-                </div>
+                    <p class="qris-secure">
+                        <i data-lucide="shield-check"></i>
+                        Notifikasi dan tautan QRIS dikirim otomatis ke WhatsApp pembeli dan tim TerasMOWI setelah gambar tersimpan.
+                    </p>
+
+                    <div id="status-result" style="display: none;"></div>
+                </section>
             </div>
         </div>
     `;
@@ -352,21 +822,26 @@ Pantau pesanan di dashboard:
 
             showToast('QRIS nominal berhasil dikirim ke Pembeli & Tim!', 'success');
             btnSubmit.innerHTML = `✅ Berhasil Terkirim!`;
-            btnSubmit.style.background = '#059669';
+            btnSubmit.style.background = 'var(--green-2)';
+            btnSubmit.style.opacity = '1';
 
             statusResult.style.display = 'block';
             statusResult.innerHTML = `
-                <div style="background: #ecfdf5; border: 1px solid #10b981; border-radius: 10px; padding: 1rem; color: #047857;">
-                    <div style="font-size: 1.5rem; margin-bottom: 0.25rem;">🎉</div>
-                    <strong>Sukses Terkirim!</strong><br>
-                    Notifikasi teks & tautan QRIS nominal telah berhasil dikirimkan ke WhatsApp pembeli <strong>${escapeHtml(buyerName)}</strong> dan 3 nomor WhatsApp tim TerasMOWI.
+                <div class="qris-success">
+                    <span class="qris-success__icon"><i data-lucide="check-check"></i></span>
+                    <div>
+                        <strong>Sukses terkirim!</strong>
+                        <p>Notifikasi teks dan tautan QRIS nominal telah dikirim ke WhatsApp pembeli <strong>${escapeHtml(buyerName)}</strong> dan 3 nomor WhatsApp tim TerasMOWI.</p>
+                    </div>
                 </div>
             `;
+            if (window.lucide) window.lucide.createIcons();
         } catch (err) {
             console.error('Error sending QRIS:', err);
             showToast('Terjadi kesalahan: ' + err.message, 'error');
             btnSubmit.disabled = false;
-            btnSubmit.innerHTML = `🚀 Kirim QRIS ke Pembeli & Tim TerasMOWI`;
+            btnSubmit.innerHTML = `<i data-lucide="send"></i> Kirim QRIS ke Pembeli &amp; Tim`;
+            if (window.lucide) window.lucide.createIcons();
         }
     });
 }

@@ -1,8 +1,8 @@
-import Store from '../store.js';
-import Auth from '../auth.js';
-import Router from '../router.js';
-import { showToast, timeAgo } from '../utils.js';
-import { showModal } from '../components/modal.js';
+import Store from '../store.js?v=24';
+import Auth from '../auth.js?v=24';
+import Router from '../router.js?v=24';
+import { showToast, timeAgo, escapeHtml } from '../utils.js?v=24';
+import { showModal } from '../components/modal.js?v=24';
 
 const eselonData = {
     "Setjen": [
@@ -59,6 +59,18 @@ const eselonData = {
     ]
 };
 
+const esc = (value) => escapeHtml(value == null ? '' : String(value));
+const escAttr = (value) => esc(value).replace(/"/g, '&quot;');
+
+const fieldHtml = (label, value, extraClass = '') => `
+    <div class="profile-field ${extraClass}">
+        <span class="profile-field-label">${label}</span>
+        ${value
+            ? `<span class="profile-field-value">${value}</span>`
+            : `<span class="profile-field-value is-empty">Belum diisi</span>`}
+    </div>
+`;
+
 export async function render(params) {
     if (!Auth.isLoggedIn()) {
         setTimeout(() => Router.navigate('/login'), 0);
@@ -69,277 +81,810 @@ export async function render(params) {
     const lapak = await Store.getLapak(user.id);
     const hasLapak = !!lapak;
 
-    // Right side content HTML based on whether user has a store/lapak or not
-    let rightContentHtml = '';
+    const displayName = esc(user.name);
+    const displayEmail = esc(user.email);
+    const displayPhone = user.phone ? esc(user.phone) : '';
+    const displayAddress = user.address ? esc(user.address) : '';
+    const displayWarung = user.warungName || lapak?.name || '';
+    const joinedLabel = esc(timeAgo(user.createdAt || Date.now()));
 
-    if (!hasLapak) {
-        rightContentHtml = `
-            <div class="card border" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); flex-grow: 1; display: flex; flex-direction: column;">
-                <div class="card-body p-6 md:p-8" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between;">
-                    <!-- View Mode Container -->
-                    <div id="profile-view-container">
-                        <h2 class="text-2xl font-heading font-bold pb-4 border-b flex align-center text-gray-800" style="margin-bottom: 2.25rem;">
-                            <i data-lucide="user" class="w-6 h-6 mr-3 text-primary"></i> Detail Profil
-                        </h2>
-                        
-                        <div style="display: flex; flex-direction: column; gap: 0;">
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 1px; color: var(--accent-primary);">Nama Lengkap</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.name}</div>
-                            </div>
-                            
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 1px; color: var(--accent-primary);">Email</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.email}</div>
-                            </div>
-                            
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 1px; color: var(--accent-primary);">No. Handphone</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.phone || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                            </div>
-                            
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Alamat Pengiriman</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium" style="min-height: 80px; white-space: pre-wrap;">${user.address || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                            </div>
-                            
-                            <div class="pt-6 mt-2 border-t border-gray-100 flex justify-end gap-3">
-                                <button type="button" id="btn-change-password" class="btn btn-outline px-6 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold flex align-center">
-                                    <i data-lucide="key" class="w-5 h-5 mr-2"></i> Ubah Sandi
-                                </button>
-                                <button type="button" id="btn-edit-profile" class="btn btn-primary px-8 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold text-white flex align-center">
-                                    <i data-lucide="user-pen" class="w-5 h-5 mr-2"></i> Edit Profil
-                                </button>
-                            </div>
+    const roleLabel = hasLapak ? 'Penjual' : 'Pembeli';
+    const roleBadgeClass = hasLapak ? 'badge-green' : 'badge-gold';
+    const roleIcon = hasLapak ? 'store' : 'shopping-bag';
+    const passwordBtnId = hasLapak ? 'btn-change-password-seller' : 'btn-change-password';
+
+    const avatarHtml = user.avatar && user.avatar.startsWith('data:image')
+        ? `<img src="${escAttr(user.avatar)}" alt="Foto profil ${escAttr(user.name)}">`
+        : `<span class="profile-avatar-emoji">${esc(user.avatar || '👤')}</span>`;
+    const avatarBtnText = user.avatar && user.avatar !== '👤' ? 'Ganti foto' : 'Tambah foto';
+
+    const unitItems = [user.eselon1, user.eselon2, user.bagian].filter(Boolean).map((item) => esc(item));
+    const unitHtml = unitItems.length
+        ? `<ol class="profile-unit">
+                ${unitItems.map((item) => `<li><span class="profile-unit__dot"></span><span>${item}</span></li>`).join('')}
+            </ol>`
+        : `<span class="profile-field-value is-empty">Belum diisi</span>`;
+
+    const headerHtml = `
+        <header class="profile-header profile-hero">
+            <div class="profile-avatar-wrap">
+                <label for="profile-avatar-file" class="profile-avatar-btn" title="Klik untuk mengganti foto profil" aria-label="Ganti foto profil">
+                    <span class="profile-avatar-large">${avatarHtml}</span>
+                    <span class="profile-avatar-cam"><i data-lucide="camera"></i></span>
+                </label>
+                <input type="file" id="profile-avatar-file" accept="image/*" style="display: none;">
+                <input type="hidden" id="profile-avatar-base64">
+            </div>
+
+            <div class="profile-id">
+                <span class="eyebrow">Profil saya</span>
+                <h1 class="profile-name">${displayName}</h1>
+                <p class="profile-email"><i data-lucide="mail"></i><span>${displayEmail}</span></p>
+                <div class="profile-badges">
+                    <span class="badge ${roleBadgeClass}"><i data-lucide="${roleIcon}"></i>${roleLabel}</span>
+                    <span class="badge badge-outline"><i data-lucide="clock"></i>Bergabung ${joinedLabel}</span>
+                </div>
+            </div>
+
+            <div class="profile-header-actions">
+                <label for="profile-avatar-file" class="btn btn-sm btn-secondary">
+                    <i data-lucide="camera"></i><span id="avatar-btn-text">${avatarBtnText}</span>
+                </label>
+                <button type="button" id="btn-logout" class="btn btn-sm btn-danger">
+                    <i data-lucide="log-out"></i> Keluar
+                </button>
+            </div>
+        </header>
+    `;
+
+    const viewHtml = `
+        <div id="profile-view-container">
+            <section class="card profile-card profile-section">
+                <div class="profile-card-head">
+                    <span class="profile-icon"><i data-lucide="user"></i></span>
+                    <div class="profile-card-heading">
+                        <h2 class="profile-section-title">Data pribadi</h2>
+                        <p class="profile-card-sub">Informasi dasar yang tampil di akun dan pesananmu.</p>
+                    </div>
+                </div>
+                <div class="profile-fields">
+                    ${fieldHtml('Nama lengkap', displayName)}
+                    ${fieldHtml('Email', displayEmail)}
+                    ${fieldHtml('No. handphone', displayPhone, hasLapak ? '' : 'profile-field--full')}
+                    ${hasLapak ? fieldHtml('Nama warung', displayWarung ? esc(displayWarung) : '') : ''}
+                </div>
+            </section>
+
+            <section class="card profile-card profile-section">
+                <div class="profile-card-head">
+                    <span class="profile-icon"><i data-lucide="map-pin"></i></span>
+                    <div class="profile-card-heading">
+                        <h2 class="profile-section-title">Alamat &amp; unit kerja</h2>
+                        <p class="profile-card-sub">Tujuan pengantaran dan unit tempat kamu bertugas.</p>
+                    </div>
+                </div>
+                <div class="profile-fields">
+                    ${fieldHtml('Alamat pengiriman', displayAddress, 'profile-field--full profile-field--address')}
+                    <div class="profile-field profile-field--full">
+                        <span class="profile-field-label">Unit kerja</span>
+                        ${unitHtml}
+                    </div>
+                </div>
+            </section>
+
+            <div class="profile-actions">
+                <button type="button" id="btn-edit-profile" class="btn btn-primary">
+                    <i data-lucide="pencil"></i> Edit profil
+                </button>
+            </div>
+        </div>
+    `;
+
+    const formActions = `
+        <div class="profile-form-actions">
+            <button type="button" id="btn-cancel-edit" class="btn btn-outline">Batal</button>
+            <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Simpan perubahan</button>
+        </div>
+    `;
+
+    const editBuyerHtml = `
+        <div id="profile-edit-container" style="display: none;">
+            <section class="card profile-card">
+                <div class="profile-card-head">
+                    <span class="profile-icon"><i data-lucide="pencil"></i></span>
+                    <div class="profile-card-heading">
+                        <h2 class="profile-section-title">Edit profil</h2>
+                        <p class="profile-card-sub">Perbarui data diri dan alamat pengantaranmu.</p>
+                    </div>
+                </div>
+
+                <form id="profile-form-simplified" class="profile-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="profile-name">Nama lengkap</label>
+                            <input type="text" id="profile-name" class="form-input" value="${escAttr(user.name)}" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="profile-email-readonly">Email</label>
+                            <input type="email" id="profile-email-readonly" class="form-input profile-readonly" value="${escAttr(user.email)}" readonly>
                         </div>
                     </div>
 
-                    <!-- Edit Mode Container (Hidden by default) -->
-                    <div id="profile-edit-container" style="display: none;">
-                        <h2 class="text-2xl font-heading font-bold pb-4 border-b flex align-center text-gray-800" style="margin-bottom: 2.25rem;">
-                            <i data-lucide="user-cog" class="w-6 h-6 mr-3 text-primary"></i> Edit Profil
-                        </h2>
-                        
-                        <form id="profile-form-simplified" style="display: flex; flex-direction: column; gap: 0;">
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Nama Lengkap</label>
-                                <input type="text" id="profile-name" class="form-input p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" value="${user.name}" required>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Email (Readonly)</label>
-                                <input type="email" class="form-input p-3 border text-muted cursor-not-allowed bg-gray-100 rounded-md" style="width: 100%;" value="${user.email}" readonly>
-                            </div>
+                    <div class="form-group">
+                        <label class="form-label" for="profile-phone">No. handphone</label>
+                        <input type="tel" id="profile-phone" class="form-input" value="${escAttr(user.phone || '')}" placeholder="08xxxxxxxxxx">
+                    </div>
 
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">No. Handphone</label>
-                                <input type="tel" id="profile-phone" class="form-input p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" value="${user.phone || ''}">
-                            </div>
+                    <div class="form-group">
+                        <label class="form-label" for="profile-address">Alamat lengkap pengiriman</label>
+                        <textarea id="profile-address" class="form-textarea" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${esc(user.address || '')}</textarea>
+                    </div>
 
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Alamat Lengkap Pengiriman</label>
-                                <textarea id="profile-address" class="form-textarea p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${user.address || ''}</textarea>
-                            </div>
+                    ${formActions}
+                </form>
+            </section>
+        </div>
+    `;
 
-                            <div class="pt-6 mt-2 border-t border-gray-100 flex justify-end gap-3">
-                                <button type="button" id="btn-cancel-edit" class="btn btn-outline px-6 py-3 rounded-md transition-all font-bold">
-                                    Batal
-                                </button>
-                                <button type="submit" class="btn btn-primary px-8 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold text-white flex align-center">
-                                    <i data-lucide="save" class="w-5 h-5 mr-2"></i> Simpan
-                                </button>
-                            </div>
-                        </form>
+    const editSellerHtml = `
+        <div id="profile-edit-container" style="display: none;">
+            <section class="card profile-card">
+                <div class="profile-card-head">
+                    <span class="profile-icon"><i data-lucide="pencil"></i></span>
+                    <div class="profile-card-heading">
+                        <h2 class="profile-section-title">Edit profil</h2>
+                        <p class="profile-card-sub">Perbarui data diri, warung, dan unit kerjamu.</p>
                     </div>
                 </div>
-            </div>
-        `;
-    } else {
-        rightContentHtml = `
-            <div class="card border" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); flex-grow: 1; display: flex; flex-direction: column;">
-                <div class="card-body p-6 md:p-8" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between;">
-                    
-                    <!-- View Mode Container -->
-                    <div id="profile-view-container">
-                        <h2 class="text-2xl font-heading font-bold pb-4 border-b flex align-center text-gray-800" style="margin-bottom: 2.25rem;">
-                            <i data-lucide="user" class="w-6 h-6 mr-3 text-primary"></i> Detail Profil
-                        </h2>
-                        
-                        <div style="display: flex; flex-direction: column; gap: 0;">
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Nama Lengkap</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.name}</div>
-                            </div>
-                            
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Email</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.email}</div>
-                            </div>
-                            
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">No. Handphone</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.phone || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                            </div>
 
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Nama Warung / Lapak</span>
-                                <div class="p-3 border rounded-md bg-gray-50 text-gray-800 font-medium">${user.warungName || lapak?.name || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                            </div>
-                            <div>
-                                <span class="font-bold text-sm block" style="margin-bottom: 6px; color: var(--accent-primary);">Unit Kerja :</span>
-                                <div style="display: flex; flex-direction: column; gap: 0.35rem; padding-left: 0.75rem; border-left: 2px solid var(--accent-primary);">
-                                    <div class="border rounded-md bg-gray-50 text-gray-800 font-medium" style="padding: 0.5rem 0.75rem; font-size: 0.9rem;">${user.bagian || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                                    <div class="border rounded-md bg-gray-50 text-gray-800 font-medium" style="padding: 0.5rem 0.75rem; font-size: 0.9rem;">${user.eselon2 || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                                    <div class="border rounded-md bg-gray-50 text-gray-800 font-medium" style="padding: 0.5rem 0.75rem; font-size: 0.9rem;">${user.eselon1 || '<em class="text-muted text-xs">Belum diisi</em>'}</div>
-                                </div>
-                            </div>
-                            
-                            <div class="pt-6 mt-2 border-t border-gray-100 flex justify-end gap-3">
-                                <button type="button" id="btn-change-password-seller" class="btn btn-outline px-6 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold flex align-center">
-                                    <i data-lucide="key" class="w-5 h-5 mr-2"></i> Ubah Sandi
-                                </button>
-                                <button type="button" id="btn-edit-profile" class="btn btn-primary px-8 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold text-white flex align-center">
-                                    <i data-lucide="user-pen" class="w-5 h-5 mr-2"></i> Edit Profil
-                                </button>
-                            </div>
+                <form id="profile-form-full" class="profile-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="profile-name">Nama lengkap</label>
+                            <input type="text" id="profile-name" class="form-input" value="${escAttr(user.name)}" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="profile-email-readonly">Email</label>
+                            <input type="email" id="profile-email-readonly" class="form-input profile-readonly" value="${escAttr(user.email)}" readonly>
                         </div>
                     </div>
 
-                    <!-- Edit Mode Container (Hidden by default) -->
-                    <div id="profile-edit-container" style="display: none;">
-                        <h2 class="text-2xl font-heading font-bold pb-4 border-b flex align-center text-gray-800" style="margin-bottom: 2.25rem;">
-                            <i data-lucide="user-cog" class="w-6 h-6 mr-3 text-primary"></i> Edit Profil
-                        </h2>
-                        
-                        <form id="profile-form-full" style="display: flex; flex-direction: column; gap: 0;">
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Nama Lengkap</label>
-                                <input type="text" id="profile-name" class="form-input p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" value="${user.name}" required>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Email (Readonly)</label>
-                                <input type="email" class="form-input p-3 border text-muted cursor-not-allowed bg-gray-100 rounded-md" style="width: 100%;" value="${user.email}" readonly>
-                            </div>
-
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">No. Handphone</label>
-                                <input type="tel" id="profile-phone" class="form-input p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" value="${user.phone || ''}">
-                            </div>
-
-                            <div class="form-group mt-2">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Nama Warung / Lapak</label>
-                                <input type="text" id="profile-warung" class="form-input p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" placeholder="Contoh: Kopi Kekinian Bu Sari" value="${user.warungName || lapak?.name || ''}">
-                            </div>
-
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Alamat Lengkap Pengiriman</label>
-                                <textarea id="profile-address" class="form-textarea p-3 border focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${user.address || ''}</textarea>
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;" class="mt-2 border-t border-gray-100 pt-6">
-                                <div class="form-group">
-                                    <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Unit Eselon I</label>
-                                    <select id="profile-eselon1" class="form-select p-3 border focus:border-primary transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white cursor-pointer" style="width: 100%;">
-                                        <option value="">-- Pilih Unit Eselon I --</option>
-                                        <option value="Setjen" ${user.eselon1 === 'Setjen' ? 'selected' : ''}>Setjen</option>
-                                        <option value="Ditjen Binalavotas" ${user.eselon1 === 'Ditjen Binalavotas' ? 'selected' : ''}>Ditjen Binalavotas</option>
-                                        <option value="Ditjen Binapenta & PKK" ${user.eselon1 === 'Ditjen Binapenta & PKK' ? 'selected' : ''}>Ditjen Binapenta & PKK</option>
-                                        <option value="Binwasnaker & K3" ${user.eselon1 === 'Binwasnaker & K3' ? 'selected' : ''}>Binwasnaker & K3</option>
-                                        <option value="PHI & Jamsos" ${user.eselon1 === 'PHI & Jamsos' ? 'selected' : ''}>PHI & Jamsos</option>
-                                        <option value="Itjen" ${user.eselon1 === 'Itjen' ? 'selected' : ''}>Itjen</option>
-                                        <option value="Barenbang" ${user.eselon1 === 'Barenbang' ? 'selected' : ''}>Barenbang</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Unit Eselon II</label>
-                                    <select id="profile-eselon2" class="form-select p-3 border focus:border-primary transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white cursor-pointer" style="width: 100%;">
-                                        <option value="">-- Pilih Eselon I Terlebih Dahulu --</option>
-                                    </select>
-                                    <input type="hidden" id="saved-eselon2" value="${user.eselon2 || ''}">
-                                </div>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label class="form-label font-bold text-sm block" style="margin-bottom: 2px; color: var(--accent-primary);">Bagian / Divisi</label>
-                                <input type="text" id="profile-bagian" class="form-input p-3 border focus:border-primary transition-all rounded-md bg-gray-50 hover:bg-white focus:bg-white" style="width: 100%;" placeholder="Contoh: Bagian Umum" value="${user.bagian || ''}">
-                            </div>
-
-                            <div class="pt-6 mt-2 border-t border-gray-100 flex justify-end gap-3">
-                                <button type="button" id="btn-cancel-edit" class="btn btn-outline px-6 py-3 rounded-md transition-all font-bold">
-                                    Batal
-                                </button>
-                                <button type="submit" class="btn btn-primary px-8 py-3 rounded-md shadow-sm hover:shadow-md transition-all font-bold text-white flex align-center">
-                                    <i data-lucide="save" class="w-5 h-5 mr-2"></i> Simpan
-                                </button>
-                            </div>
-                        </form>
+                    <div class="form-group">
+                        <label class="form-label" for="profile-phone">No. handphone</label>
+                        <input type="tel" id="profile-phone" class="form-input" value="${escAttr(user.phone || '')}" placeholder="08xxxxxxxxxx">
                     </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="profile-warung">Nama warung / lapak</label>
+                        <input type="text" id="profile-warung" class="form-input" value="${escAttr(user.warungName || lapak?.name || '')}" placeholder="Contoh: Kopi Kekinian Bu Sari">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="profile-address">Alamat lengkap pengiriman</label>
+                        <textarea id="profile-address" class="form-textarea" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${esc(user.address || '')}</textarea>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="profile-eselon1">Unit Eselon I</label>
+                            <select id="profile-eselon1" class="form-select">
+                                <option value="">-- Pilih Unit Eselon I --</option>
+                                <option value="Setjen" ${user.eselon1 === 'Setjen' ? 'selected' : ''}>Setjen</option>
+                                <option value="Ditjen Binalavotas" ${user.eselon1 === 'Ditjen Binalavotas' ? 'selected' : ''}>Ditjen Binalavotas</option>
+                                <option value="Ditjen Binapenta & PKK" ${user.eselon1 === 'Ditjen Binapenta & PKK' ? 'selected' : ''}>Ditjen Binapenta & PKK</option>
+                                <option value="Binwasnaker & K3" ${user.eselon1 === 'Binwasnaker & K3' ? 'selected' : ''}>Binwasnaker & K3</option>
+                                <option value="PHI & Jamsos" ${user.eselon1 === 'PHI & Jamsos' ? 'selected' : ''}>PHI & Jamsos</option>
+                                <option value="Itjen" ${user.eselon1 === 'Itjen' ? 'selected' : ''}>Itjen</option>
+                                <option value="Barenbang" ${user.eselon1 === 'Barenbang' ? 'selected' : ''}>Barenbang</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="profile-eselon2">Unit Eselon II</label>
+                            <select id="profile-eselon2" class="form-select">
+                                <option value="">-- Pilih Eselon I Terlebih Dahulu --</option>
+                            </select>
+                            <input type="hidden" id="saved-eselon2" value="${escAttr(user.eselon2 || '')}">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="profile-bagian">Bagian / Divisi</label>
+                        <input type="text" id="profile-bagian" class="form-input" value="${escAttr(user.bagian || '')}" placeholder="Contoh: Bagian Umum">
+                    </div>
+
+                    ${formActions}
+                </form>
+            </section>
+        </div>
+    `;
+
+    const securityCard = `
+        <section class="card profile-card profile-section">
+            <div class="profile-card-head">
+                <span class="profile-icon"><i data-lucide="key"></i></span>
+                <div class="profile-card-heading">
+                    <h2 class="profile-section-title">Keamanan</h2>
+                    <p class="profile-card-sub">Jaga akunmu tetap aman.</p>
                 </div>
             </div>
+            <p class="profile-security-note">Ganti kata sandi secara berkala. Minimal 6 karakter dan jangan bagikan ke siapa pun.</p>
+            <button type="button" id="${passwordBtnId}" class="btn btn-soft btn-block">
+                <i data-lucide="key"></i> Ubah kata sandi
+            </button>
+        </section>
+    `;
+
+    const shopCard = hasLapak
+        ? `
+        <section class="card profile-card profile-section">
+            <div class="profile-card-head">
+                <span class="profile-icon profile-icon--gold"><i data-lucide="store"></i></span>
+                <div class="profile-card-heading">
+                    <h2 class="profile-section-title">Lapak saya</h2>
+                    <p class="profile-card-sub">Warung yang kamu kelola.</p>
+                </div>
+            </div>
+            <div class="profile-shop">
+                <span class="profile-shop__mark"><i data-lucide="store"></i></span>
+                <div class="profile-shop__info">
+                    <strong>${esc(lapak.name)}</strong>
+                    <p>${lapak.description ? esc(lapak.description) : 'Belum ada deskripsi warung.'}</p>
+                </div>
+            </div>
+            <a href="#/dashboard" class="btn btn-gold btn-block">
+                <i data-lucide="layout-dashboard"></i> Kelola lapak
+            </a>
+        </section>
+        `
+        : `
+        <section class="card profile-card profile-section">
+            <div class="profile-card-head">
+                <span class="profile-icon profile-icon--gold"><i data-lucide="store"></i></span>
+                <div class="profile-card-heading">
+                    <h2 class="profile-section-title">Lapak saya</h2>
+                    <p class="profile-card-sub">Mulai jualan ke rekan kantor.</p>
+                </div>
+            </div>
+            <div class="profile-shop-empty">
+                <span class="profile-shop-empty__icon"><i data-lucide="store"></i></span>
+                <strong>Belum punya lapak</strong>
+                <p>Buka warung dan tawarkan masakan atau karya terbaikmu.</p>
+            </div>
+            <a href="#/dashboard" class="btn btn-gold btn-block">
+                <i data-lucide="plus"></i> Buka lapak sekarang
+            </a>
+        </section>
         `;
-    }
 
     return `
-        <div class="profile-page container mt-8 mb-12 fade-in mx-auto" style="max-width: 64rem;">
-            <h1 class="text-3xl font-heading font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent" style="text-align: center; margin-bottom: 3.5rem;">Profil Saya</h1>
-            
-            <div style="display: flex; gap: 2rem; flex-wrap: wrap; align-items: flex-start;">
-                <!-- Sidebar (Left Side) -->
-                <div style="flex: 1; min-width: 280px; max-width: 340px; display: flex; flex-direction: column; gap: 1.5rem; margin: 0 auto; align-self: flex-start;">
-                    <div class="card border overflow-hidden" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column;">
-                        <div class="card-body p-4 text-center relative" style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.25rem; width: 100%;">
-                            <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
-                                <div class="profile-avatar-large border-4 border-white mb-2 bg-white flex-center" style="width: 6.5rem; height: 6.5rem; border-radius: 50%; overflow: hidden; box-shadow: var(--shadow-md); margin: 0 auto; display: flex; align-items: center; justify-content: center;">
-                                    ${user.avatar && user.avatar.startsWith('data:image') 
-                                        ? `<img src="${user.avatar}" class="object-cover" style="width: 100%; height: 100%; object-fit: cover;">` 
-                                        : `<div style="font-size: 2.75rem; line-height: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">${user.avatar || '👤'}</div>`}
-                                </div>
-                                
-                                <!-- Add/Edit Avatar Menu -->
-                                <div style="margin-top: 0.25rem; margin-bottom: 0.75rem; display: flex; justify-content: center;">
-                                    <label for="profile-avatar-file" class="btn btn-outline btn-sm cursor-pointer" style="display: inline-flex; align-items: center; gap: 0.4rem; border-radius: var(--radius-full); padding: 0.3rem 0.8rem; font-size: 0.75rem; border: 1px solid var(--border-glass); background: var(--bg-secondary); transition: all 0.2s;">
-                                        <i data-lucide="camera" style="width: 12px; height: 12px;"></i>
-                                        <span id="avatar-btn-text" style="font-size: 0.75rem;">${user.avatar && user.avatar !== '👤' ? 'Ubah Foto Profil' : 'Tambah Foto Profil'}</span>
-                                    </label>
-                                    <input type="file" id="profile-avatar-file" accept="image/*" style="display: none;">
-                                    <input type="hidden" id="profile-avatar-base64">
-                                </div>
+        <style>
+            .profile-shell {
+                max-width: 1120px;
+                padding: 26px 22px 60px;
+            }
 
-                                <h2 class="text-xl font-bold font-heading mb-0.5 text-gray-800" style="margin-bottom: 0.15rem;">${user.name}</h2>
-                                <p class="text-muted text-xs mb-3" style="margin-bottom: 0.5rem;">${user.email}</p>
-                                <div class="badge bg-blue-50 text-primary px-3 py-1 text-xs font-semibold mx-auto inline-block" style="border-radius: 20px; font-size: 0.7rem; margin-bottom: 0.25rem;">
-                                    Bergabung ${timeAgo(user.createdAt || Date.now())}
-                                </div>
-                            </div>
-                            
-                            <div style="border-top: 1px solid var(--border-glass); padding-top: 0.75rem; margin-top: 0.25rem; width: 100%;">
-                                <button id="btn-logout" class="btn btn-block bg-red-50 text-red-600 border border-red-100 hover:bg-red-500 hover:text-white transition-all py-2 font-semibold" style="border-radius: var(--radius-md); font-size: 0.85rem; padding: 0.45rem 1rem;">
-                                    <i data-lucide="log-out" class="w-4 h-4 mr-2 inline"></i> Keluar Akun
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+            .profile-header.profile-hero {
+                position: relative;
+                overflow: hidden;
+                gap: 22px;
+                padding: 26px 28px;
+                margin-bottom: 20px;
+                background:
+                    radial-gradient(circle at 94% 0, rgba(232, 163, 62, 0.18), transparent 15rem),
+                    radial-gradient(circle at 0 100%, rgba(31, 90, 66, 0.08), transparent 16rem),
+                    linear-gradient(135deg, var(--paper), var(--paper-2));
+            }
 
-                    <div class="card border p-5" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-                        <h3 class="font-bold mb-4 flex align-center text-gray-800"><i data-lucide="store" class="w-5 h-5 mr-2 text-primary"></i> Lapak Saya</h3>
-                        ${lapak ? `
-                            <div class="p-4 border mb-4" style="border-radius: var(--radius-md); background: var(--bg-tertiary);">
-                                <div class="font-semibold text-lg text-gray-800">${lapak.name}</div>
-                                <div class="text-sm text-muted mt-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${lapak.description}</div>
-                            </div>
-                            <a href="#/dashboard" class="btn btn-outline btn-block border-primary text-primary hover:bg-primary hover:text-white transition-colors py-2.5">Kelola Lapak</a>
-                        ` : `
-                            <div class="text-center py-5 text-sm text-muted bg-gray-50 rounded-md mb-4 border border-dashed border-gray-200">Anda belum memiliki lapak.</div>
-                            <a href="#/dashboard" class="btn btn-primary btn-block py-2.5 shadow-sm">Buka Lapak Sekarang</a>
-                        `}
-                    </div>
+            .profile-hero::after {
+                content: '';
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                height: 3px;
+                background: linear-gradient(90deg, var(--green), var(--green-2) 55%, var(--gold));
+            }
+
+            .profile-avatar-wrap {
+                flex: none;
+            }
+
+            .profile-avatar-btn {
+                position: relative;
+                display: block;
+                flex: none;
+                border-radius: 50%;
+            }
+
+            .profile-avatar-btn .profile-avatar-large {
+                width: 108px;
+                height: 108px;
+                border: 4px solid var(--paper);
+                font-size: 42px;
+                box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
+                transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+            }
+
+            .profile-avatar-btn:hover .profile-avatar-large {
+                transform: translateY(-2px);
+                box-shadow: 0 0 0 1px var(--line), var(--shadow-lg);
+            }
+
+            .profile-avatar-emoji {
+                line-height: 1;
+            }
+
+            .profile-avatar-cam {
+                position: absolute;
+                right: 1px;
+                bottom: 3px;
+                display: flex;
+                width: 33px;
+                height: 33px;
+                align-items: center;
+                justify-content: center;
+                border: 3px solid var(--paper);
+                border-radius: 50%;
+                background: var(--green);
+                color: #fcf5e7;
+                box-shadow: var(--shadow-sm);
+                transition: background var(--transition-fast), color var(--transition-fast);
+            }
+
+            .profile-avatar-cam svg {
+                width: 14px;
+                height: 14px;
+            }
+
+            .profile-avatar-btn:hover .profile-avatar-cam {
+                background: var(--gold);
+                color: #26351f;
+            }
+
+            .profile-id {
+                display: flex;
+                flex: 1;
+                min-width: 0;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .profile-name {
+                margin: 0;
+                font-size: clamp(26px, 2.4vw, 32px);
+                overflow-wrap: anywhere;
+            }
+
+            .profile-email {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                color: var(--muted);
+                font-size: 13.5px;
+                font-weight: 600;
+                overflow-wrap: anywhere;
+            }
+
+            .profile-email svg {
+                width: 15px;
+                height: 15px;
+                flex: none;
+                color: var(--muted-2);
+            }
+
+            .profile-badges {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 7px;
+                margin-top: 5px;
+            }
+
+            .profile-badges .badge {
+                padding: 5px 11px;
+            }
+
+            .profile-badges .badge svg {
+                width: 12px;
+                height: 12px;
+            }
+
+            .profile-header-actions {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                margin-left: auto;
+                align-self: center;
+            }
+
+            .profile-header-actions .btn {
+                min-width: 132px;
+                justify-content: flex-start;
+            }
+
+            .profile-layout {
+                display: grid;
+                grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.85fr);
+                gap: 20px;
+                align-items: start;
+            }
+
+            .profile-main,
+            .profile-side {
+                display: flex;
+                min-width: 0;
+                flex-direction: column;
+                gap: 18px;
+            }
+
+            .profile-card {
+                padding: 22px 24px;
+                border-radius: var(--radius-xl);
+                box-shadow: var(--shadow-sm);
+            }
+
+            .profile-card.profile-section {
+                margin-bottom: 0;
+            }
+
+            .profile-card-head {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                margin-bottom: 16px;
+            }
+
+            .profile-icon {
+                display: flex;
+                width: 42px;
+                height: 42px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 13px;
+                background: var(--green-soft);
+                color: var(--green);
+            }
+
+            .profile-icon svg {
+                width: 19px;
+                height: 19px;
+            }
+
+            .profile-icon--gold {
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+            }
+
+            .profile-card-heading {
+                min-width: 0;
+            }
+
+            .profile-section-title {
+                margin: 0;
+                font-size: 21px;
+            }
+
+            .profile-card-sub {
+                margin-top: 2px;
+                color: var(--muted);
+                font-size: 12.5px;
+                line-height: 1.5;
+            }
+
+            .profile-fields {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 12px;
+            }
+
+            .profile-field {
+                display: flex;
+                min-width: 0;
+                flex-direction: column;
+                gap: 4px;
+                padding: 12px 14px;
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                background: var(--paper-2);
+            }
+
+            .profile-field--full {
+                grid-column: 1 / -1;
+            }
+
+            .profile-field-label {
+                color: var(--muted);
+                font-size: 11.5px;
+                font-weight: 800;
+                letter-spacing: 0.09em;
+                text-transform: uppercase;
+            }
+
+            .profile-field-value {
+                color: var(--ink);
+                font-size: 14px;
+                font-weight: 700;
+                line-height: 1.5;
+                overflow-wrap: anywhere;
+            }
+
+            .profile-field-value.is-empty {
+                color: var(--muted-2);
+                font-style: italic;
+                font-weight: 600;
+            }
+
+            .profile-field--address .profile-field-value {
+                font-weight: 600;
+                line-height: 1.6;
+                white-space: pre-wrap;
+            }
+
+            .profile-unit {
+                display: flex;
+                flex-direction: column;
+                margin-top: 2px;
+            }
+
+            .profile-unit li {
+                position: relative;
+                display: flex;
+                align-items: flex-start;
+                gap: 11px;
+                padding-bottom: 12px;
+                color: var(--ink-2);
+                font-size: 13.5px;
+                font-weight: 700;
+                line-height: 1.5;
+            }
+
+            .profile-unit li:last-child {
+                padding-bottom: 0;
+            }
+
+            .profile-unit li:not(:last-child)::before {
+                content: '';
+                position: absolute;
+                top: 14px;
+                bottom: 0;
+                left: 4px;
+                width: 1px;
+                background: var(--line-strong);
+            }
+
+            .profile-unit__dot {
+                width: 9px;
+                height: 9px;
+                flex: none;
+                margin-top: 6px;
+                border-radius: 50%;
+                background: var(--gold);
+                box-shadow: 0 0 0 4px var(--gold-soft);
+            }
+
+            .profile-actions {
+                display: flex;
+                justify-content: flex-end;
+            }
+
+            .profile-actions .btn {
+                min-height: 46px;
+                padding: 0 22px;
+            }
+
+            .profile-security-note {
+                margin: 0 0 14px;
+                color: var(--muted);
+                font-size: 13px;
+                line-height: 1.6;
+            }
+
+            .profile-side .btn-block {
+                min-height: 46px;
+            }
+
+            .profile-shop {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 14px;
+                margin-bottom: 14px;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                background: var(--paper-2);
+            }
+
+            .profile-shop__mark {
+                display: flex;
+                width: 42px;
+                height: 42px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border-radius: 12px;
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+            }
+
+            .profile-shop__mark svg {
+                width: 20px;
+                height: 20px;
+            }
+
+            .profile-shop__info {
+                min-width: 0;
+            }
+
+            .profile-shop__info strong {
+                display: block;
+                color: var(--ink);
+                font-family: var(--font-heading);
+                font-size: 18px;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                line-height: 1.3;
+            }
+
+            .profile-shop__info p {
+                display: -webkit-box;
+                margin-top: 3px;
+                overflow: hidden;
+                color: var(--muted);
+                font-size: 12.5px;
+                line-height: 1.55;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: 2;
+            }
+
+            .profile-shop-empty {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+                padding: 20px 14px;
+                margin-bottom: 14px;
+                border: 1px dashed var(--line-strong);
+                border-radius: 16px;
+                background: var(--paper-2);
+                text-align: center;
+            }
+
+            .profile-shop-empty__icon {
+                display: flex;
+                width: 46px;
+                height: 46px;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: 4px;
+                border-radius: 50%;
+                background: var(--gold-soft);
+                color: var(--gold-deep);
+            }
+
+            .profile-shop-empty__icon svg {
+                width: 22px;
+                height: 22px;
+            }
+
+            .profile-shop-empty strong {
+                color: var(--ink);
+                font-size: 14px;
+                font-weight: 800;
+            }
+
+            .profile-shop-empty p {
+                max-width: 220px;
+                color: var(--muted);
+                font-size: 12px;
+                line-height: 1.55;
+            }
+
+            .profile-form {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .profile-form .form-row {
+                gap: 14px;
+            }
+
+            .profile-form .form-group {
+                margin-bottom: 14px;
+            }
+
+            .profile-readonly {
+                background: var(--bg-deep);
+                color: var(--muted);
+                cursor: not-allowed;
+            }
+
+            .profile-form-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 6px;
+                padding-top: 18px;
+                border-top: 1px solid var(--line);
+            }
+
+            .profile-form-actions .btn {
+                min-height: 46px;
+                padding: 0 20px;
+            }
+
+            @media (max-width: 1000px) {
+                .profile-layout {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+            }
+
+            @media (max-width: 760px) {
+                .profile-shell {
+                    padding: 20px 16px 48px;
+                }
+
+                .profile-header.profile-hero {
+                    flex-direction: column;
+                    align-items: flex-start;
+                    gap: 16px;
+                    padding: 22px 20px;
+                }
+
+                .profile-header-actions {
+                    flex-direction: row;
+                    width: 100%;
+                    margin-left: 0;
+                }
+
+                .profile-header-actions .btn {
+                    flex: 1;
+                    min-height: 42px;
+                    justify-content: center;
+                    min-width: 0;
+                }
+            }
+
+            @media (max-width: 640px) {
+                .profile-card {
+                    padding: 18px;
+                }
+
+                .profile-avatar-btn .profile-avatar-large {
+                    width: 94px;
+                    height: 94px;
+                    font-size: 36px;
+                }
+
+                .profile-fields {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+
+                .profile-actions .btn {
+                    width: 100%;
+                }
+
+                .profile-form-actions {
+                    flex-direction: column-reverse;
+                }
+
+                .profile-form-actions .btn {
+                    width: 100%;
+                }
+            }
+        </style>
+        <div class="profile-page container profile-shell fade-in">
+            ${headerHtml}
+
+            <div class="profile-layout">
+                <div class="profile-main">
+                    ${viewHtml}
+                    ${hasLapak ? editSellerHtml : editBuyerHtml}
                 </div>
 
-                <!-- Main Content (Right Side) -->
-                <div style="flex: 2; min-width: 320px; display: flex; flex-direction: column;">
-                    ${rightContentHtml}
-                </div>
+                <aside class="profile-side">
+                    ${securityCard}
+                    ${shopCard}
+                </aside>
             </div>
         </div>
     `;

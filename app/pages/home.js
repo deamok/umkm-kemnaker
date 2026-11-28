@@ -1,191 +1,246 @@
-import Store from '../store.js';
-import Auth from '../auth.js';
-import Router from '../router.js';
-import { renderProductCard } from '../components/productCard.js';
-import { getCategoryEmoji, getCategoryLabel, escapeHtml, timeAgo } from '../utils.js';
+import Store from '../store.js?v=24';
+import Auth from '../auth.js?v=24';
+import Router from '../router.js?v=24';
+import { renderProductCard } from '../components/productCard.js?v=24';
+import { escapeHtml } from '../utils.js?v=24';
 
 export async function render() {
-    const allProducts = await Store.getProducts();
-    const products = allProducts.slice(0, 8);
-    const lapaks = await Store.getAllLapaks();
-    const allOrders = await Store.getAllOrders();
-    const allUsers = await Store.getUsers();
-    const visitorCount = await Store.getVisitorCount();
-    
-    // Calculate total sold products
-    const totalSold = allProducts.reduce((sum, p) => sum + (p.sold || 0), 0);
-    
-    // Generate unique random light colors for 6 cards
-    const lightColors = ['#fef3c7', '#d1fae5', '#dbeafe', '#fce7f3', '#f3e8ff', '#e0e7ff', '#ffedd5', '#ecfdf5', '#fefce8', '#ccfbf1'];
-    const shuffledColors = lightColors.sort(() => 0.5 - Math.random()).slice(0, 6);
+  const [allProducts, lapaks, orderCount, allUsers, visitorCount] = await Promise.all([
+    Store.getProducts(),
+    Store.getAllLapaks(),
+    Store.getOrderCount().catch(() => 0),
+    Store.getUsers(),
+    Store.getVisitorCount()
+  ]);
 
-    let lapaksHtml = '';
-    let idx = 0;
-    for (const lapak of lapaks) {
-        idx++;
-        const seller = await Store.getUser(lapak.userId);
-        const sellerProducts = await Store.getProductsBySeller(lapak.userId);
-        let bannerStyle = 'var(--gradient-hero)';
-        if (lapak.banner) {
-            if (lapak.banner.startsWith('data:image') || lapak.banner.startsWith('http')) {
-                bannerStyle = `url('${lapak.banner}') center/cover`;
-            } else {
-                bannerStyle = lapak.banner; // fallback if it's just a color or something else
-            }
-        }
+  // Kelompokkan sekali saja — menghindari puluhan query N+1 seperti versi lama.
+  const productsBySeller = new Map();
+  for (const p of allProducts) {
+    const key = p.sellerId || '';
+    if (!productsBySeller.has(key)) productsBySeller.set(key, []);
+    productsBySeller.get(key).push(p);
+  }
+  const usersById = new Map(allUsers.map((u) => [u.id, u]));
 
-        let avatarHtml = '<span style="font-size:1.8rem;">🏪</span>';
-        if (seller?.avatar) {
-            if (seller.avatar.startsWith('data:image') || seller.avatar.startsWith('http')) {
-                avatarHtml = `<img src="${seller.avatar}" style="width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; border: 2px solid white; box-shadow: var(--shadow-sm);">`;
-            } else {
-                avatarHtml = `<span style="font-size:1.8rem;">${seller.avatar}</span>`;
-            }
-        }
+  const totalSold = allProducts.reduce((sum, p) => sum + (Number(p.sold) || 0), 0);
+  const featured = [...allProducts]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .slice(0, 8);
 
-        lapaksHtml += `
-        <div class="card lapak-card slide-up delay-${idx}" data-userid="${lapak.userId}" style="cursor:pointer; overflow: hidden; box-shadow: var(--shadow-sm);">
-            <div style="height:80px; background:${bannerStyle}; display:flex; align-items:center; justify-content:center;">
-                ${avatarHtml}
-            </div>
-            <div class="card-body text-center" style="padding: 0.6rem 0.5rem 0.75rem;">
-                <h3 class="font-heading font-bold mb-0" style="font-size:0.8rem; color:var(--text-primary); line-height:1.3; word-break:break-word;">${escapeHtml(lapak.name)}</h3>
-                <p class="text-secondary" style="font-size:0.7rem; margin-top:2px;">${sellerProducts.length} produk</p>
-            </div>
-        </div>
-        `;
-    }
+  const featuredHtml = featured.map((p) => {
+    const seller = usersById.get(p.sellerId) || null;
+    return renderProductCard(p, seller);
+  }).join('');
+
+  const lapakCards = lapaks.slice(0, 12).map((lapak, i) => {
+    const seller = usersById.get(lapak.userId) || {};
+    const count = (productsBySeller.get(lapak.userId) || []).length;
+    const hasBanner = lapak.banner && (lapak.banner.startsWith('data:image') || lapak.banner.startsWith('http'));
+    const avatar = seller.avatar?.startsWith('data:image')
+      ? `<img src="${seller.avatar}" alt="" loading="lazy" decoding="async">`
+      : `<span>${seller.avatar || '🏪'}</span>`;
 
     return `
-        <div class="page-home fade-in">
-            <!-- Hero Section -->
-            <section class="hero" style="background: #ffffff; padding: 4rem 0; border-bottom: 1px solid var(--border-glass);">
-                <div class="container flex-between align-center" style="gap: 2rem; flex-wrap: wrap;">
-                    <div class="hero-content slide-up" style="flex: 1; min-width: 300px;">
-                        <span style="color:var(--accent-primary); font-weight:600; text-transform:uppercase; font-size:14px; letter-spacing:1px; margin-bottom:1rem; display:block;">Pasar Digital Pegawai Kemnaker</span>
-                        <h1 class="hero-title" style="font-weight:700; color:var(--text-primary); line-height:1.2; margin-bottom:1.5rem;">Dukung Usaha Teman <br class="hide-mobile">Satu Kantor di <img src="img/umkm.png" alt="UMKM Kemnaker" style="height: 1.2em; width: auto; mix-blend-mode: multiply; display: inline-block; vertical-align: middle; margin-left: 0.2rem;"></h1>
-                        <p class="hero-subtitle" style="color:var(--text-secondary); margin-bottom:2rem; font-size:1.1rem; max-width:500px;">Tempatnya mencari produk UMKM hasil kreasi pegawai Kemnaker. Temukan aneka makanan, minuman dan jajanan yang bisa menjadi teman kerja di kantor atau dibawa pulang buat yang tercinta di rumah. Gratis ongkir karena transaksi selesai di kantor!</p>
-                        <div class="hero-cta" style="display:flex; gap:1rem;">
-                            <a href="#/products" class="btn btn-primary btn-lg" style="background:var(--accent-primary); border:none; border-radius:var(--radius-full); padding:0.75rem 2rem;">
-                                Belanja Sekarang
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hero-image slide-up delay-2" style="flex: 1; min-width: 300px; display:flex; justify-content:center;">
-                        <img src="img/hero.jpg" alt="Pegawai Kemnaker Jajan" style="width:100%; max-width:550px; border-radius:var(--radius-lg); box-shadow:var(--shadow-lg); object-fit:cover; aspect-ratio:4/3;">
-                    </div>
-                </div>
-            </section>
-
-            <!-- Statistik Section -->
-            <section class="section">
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="section-title">Statistik Marketplace</h2>
-                    </div>
-                    <div class="dashboard-stats grid grid-2 grid-6 gap-4 mb-5">
-                        <div class="stat-card p-5 card border text-center slide-up delay-1" style="background-color: ${shuffledColors[0]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Total Produk</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${allProducts.length}</div>
-                        </div>
-                        <div class="stat-card p-5 card border text-center slide-up delay-2" style="background-color: ${shuffledColors[1]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Produk Terjual</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${totalSold}</div>
-                        </div>
-                        <div class="stat-card p-5 card border text-center slide-up delay-3" style="background-color: ${shuffledColors[3]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Total Transaksi</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${allOrders.length}</div>
-                        </div>
-                        <div class="stat-card p-5 card border text-center slide-up delay-4" style="background-color: ${shuffledColors[4]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Jumlah Warung</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${lapaks.length}</div>
-                        </div>
-                        <div class="stat-card p-5 card border text-center slide-up delay-5" style="background-color: ${shuffledColors[2]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Jumlah Pengguna</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${allUsers.length}</div>
-                        </div>
-                        <div class="stat-card p-5 card border text-center slide-up delay-6" style="background-color: ${shuffledColors[5]}; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 120px; box-shadow: var(--shadow-sm); border-radius: var(--radius-md);">
-                            <div class="text-muted text-sm font-semibold mb-1" style="color: var(--text-secondary);">Total Pengunjung</div>
-                            <div class="stat-value text-3xl font-bold" style="color: var(--accent-primary); font-size: 2rem;">${visitorCount}</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Featured Products -->
-            <section class="section">
-                <div class="container">
-                    <div class="section-header">
-                        <div>
-                            <h2 class="section-title">Produk Terbaru</h2>
-                            <p class="text-secondary mt-1">Pilihan produk segar dari berbagai warung.</p>
-                        </div>
-                        <a href="#/products" class="btn btn-outline btn-sm">
-                            Lihat Semua <i data-lucide="arrow-right" style="width:16px;height:16px;"></i>
-                        </a>
-                    </div>
-                    <div class="product-grid grid grid-4">
-                        ${(await Promise.all(products.map(async p => {
-                            const seller = await Store.getLapak(p.sellerId) || await Store.getUser(p.sellerId);
-                            return renderProductCard(p, seller);
-                        }))).join('')}
-                    </div>
-                </div>
-            </section>
-
-            <!-- Warung Terdaftar -->
-            <section class="section">
-                <div class="container">
-                    <div class="section-header">
-                        <h2 class="section-title">Warung Terdaftar</h2>
-                    </div>
-                    <div class="grid grid-6">
-                        ${lapaksHtml}
-                    </div>
-                </div>
-            </section>
-
-            <!-- CTA Banner -->
-            <section class="section">
-                <div class="container">
-                    <div class="card slide-up" style="background:var(--gradient-hero);border:none;padding:var(--space-3xl);text-align:center;">
-                        <h2 class="font-heading" style="font-size:var(--text-3xl);color:white;margin-bottom:var(--space-md);">Mulai Jualan Sekarang!</h2>
-                        <p style="color:rgba(255,255,255,0.8);max-width:500px;margin:0 auto var(--space-xl);">Buka warung gratis dan mulai jual serta pasarkan produk UMKM-mu ke seluruh rekan pegawai Kemnaker.</p>
-                        <button class="btn btn-secondary btn-lg" id="btn-cta-sell" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(255,255,255,0.3);">
-                            <i data-lucide="rocket" style="width:20px;height:20px;"></i> Buka Warung-mu Sekarang
-                        </button>
-                    </div>
-                </div>
-            </section>
-        </div>
+      <a class="lapak-card card card-hover slide-up delay-${(i % 4) + 1}" href="#/lapak/${lapak.userId}"
+         style="display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 12px;text-align:center;">
+        <span style="display:flex;width:52px;height:52px;align-items:center;justify-content:center;overflow:hidden;border-radius:16px;background:${hasBanner ? `url('${lapak.banner}') center/cover` : 'var(--gold-soft)'};font-size:23px;color:var(--gold-deep);">
+          ${avatar}
+        </span>
+        <span style="min-width:0;width:100%;">
+          <strong style="display:block;overflow:hidden;color:var(--ink);font-size:13px;font-weight:800;line-height:1.35;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(lapak.name || 'Warung')}</strong>
+          <small style="color:var(--muted);font-size:11px;font-weight:600;">${count} produk</small>
+        </span>
+      </a>
     `;
+  }).join('');
+
+  const stats = [
+    { label: 'Produk', value: allProducts.length, icon: 'package' },
+    { label: 'Terjual', value: totalSold, icon: 'shopping-bag' },
+    { label: 'Transaksi', value: orderCount, icon: 'receipt' },
+    { label: 'Warung', value: lapaks.length, icon: 'store' },
+    { label: 'Pengguna', value: allUsers.length, icon: 'users' },
+    { label: 'Pengunjung', value: visitorCount, icon: 'eye' }
+  ];
+
+  const statsHtml = stats.map((s, i) => `
+    <div class="stat-card ${i === 1 ? 'stat-card--green' : ''} slide-up delay-${(i % 6) + 1}">
+      <span class="stat-card__icon"><i data-lucide="${s.icon}"></i></span>
+      <span class="stat-label">${s.label}</span>
+      <strong class="stat-value">${Number(s.value).toLocaleString('id-ID')}</strong>
+    </div>
+  `).join('');
+
+  return `
+    <div class="page-home fade-in">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero__inner">
+          <div class="hero-content slide-up">
+            <span class="eyebrow"><i data-lucide="sparkles" style="width:14px;height:14px;"></i> Marketplace pegawai Kemnaker</span>
+            <h1 class="hero-title">Jajan enak,<br><em>diantar ke meja.</em></h1>
+            <p class="hero-subtitle">
+              Tempatnya mencari produk UMKM hasil kreasi rekan kantor — makanan, minuman, dan jajanan.
+              Pesan dari meja, diantar tanpa ongkir.
+            </p>
+            <div class="hero-cta">
+              <a href="#/products" class="btn btn-primary btn-lg">
+                Belanja sekarang <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+              </a>
+            </div>
+            <div class="hero__proof">
+              <span><i data-lucide="truck"></i> Gratis ongkir kantor</span>
+              <span><i data-lucide="qr-code"></i> Transfer · QRIS · COD</span>
+              <span><i data-lucide="shield-check"></i> Penjual rekan sendiri</span>
+            </div>
+          </div>
+
+          <div class="hero__visual slide-up delay-2">
+            <div class="hero__frame">
+              <img src="img/hero-bazar.jpg" alt="Ilustrasi Bazar UMKM Kemnaker di halaman kantor" loading="eager" fetchpriority="high" decoding="async">
+            </div>
+            <div class="hero__badge hero__badge--a">
+              <i><span style="font-size:15px;">🏪</span></i>
+              <span>${lapaks.length} warung aktif<small>siap terima pesanan</small></span>
+            </div>
+            <div class="hero__badge hero__badge--b">
+              <i><span style="font-size:15px;">🍱</span></i>
+              <span>${allProducts.length} menu pilihan<small>dari dapur rekan kerja</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Statistik -->
+      <section class="section" style="padding-bottom:0;">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow">Sejauh ini</span>
+              <h2 class="section-title">Ramai terus, dari kantor sendiri</h2>
+            </div>
+          </div>
+          <div class="stat-grid">${statsHtml}</div>
+        </div>
+      </section>
+
+      <!-- Kategori -->
+      <section class="section" style="padding-bottom:0;">
+        <div class="container">
+          <div class="category-grid">
+            <a class="category-card" href="#/products?category=makanan">
+              <span class="category-icon">🍜</span>
+              <span><span class="category-name">Makanan</span><small>Nasi, lauk, kudapan berat</small></span>
+            </a>
+            <a class="category-card" href="#/products?category=minuman">
+              <span class="category-icon">🥤</span>
+              <span><span class="category-name">Minuman</span><small>Kopi, teh, es segar</small></span>
+            </a>
+            <a class="category-card" href="#/products?category=kerajinan">
+              <span class="category-icon">🎨</span>
+              <span><span class="category-name">Kerajinan</span><small>Karya tangan pegawai</small></span>
+            </a>
+            <a class="category-card" href="#/products?category=lainnya">
+              <span class="category-icon">📦</span>
+              <span><span class="category-name">Lainnya</span><small>Kejutan lain dari warung</small></span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Produk terbaru -->
+      <section class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow">Baru masuk</span>
+              <h2 class="section-title">Produk terbaru</h2>
+              <p style="margin-top:4px;color:var(--muted);font-size:14px;">Pilihan segar dari warung-warung rekan kantor.</p>
+            </div>
+            <a href="#/products" class="btn btn-outline btn-sm">Lihat semua <i data-lucide="arrow-right" style="width:15px;height:15px;"></i></a>
+          </div>
+          ${featured.length > 0
+            ? `<div class="product-grid">${featuredHtml}</div>`
+            : `<div class="empty-state"><div class="empty-state-icon">🍽️</div><h3>Belum ada produk</h3><p>Warung pertama bisa jadi milik Anda. Buka warung dan unggah menu andalan.</p><button class="btn btn-primary mt-4" id="btn-open-store">Buka warung</button></div>`}
+        </div>
+      </section>
+
+      <!-- Warung terdaftar -->
+      <section class="section" style="padding-top:0;">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow">Kenalan dulu</span>
+              <h2 class="section-title">Warung terdaftar</h2>
+            </div>
+          </div>
+          ${lapaks.length > 0
+            ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;">${lapakCards}</div>`
+            : `<div class="empty-state"><div class="empty-state-icon">🏪</div><h3>Belum ada warung</h3><p>Jadilah yang pertama membuka lapak di kantor.</p></div>`}
+        </div>
+      </section>
+
+      <!-- Cara pesan -->
+      <section class="section" style="padding-top:0;">
+        <div class="container">
+          <div class="card" style="padding:0;overflow:hidden;border-radius:26px;">
+            <div class="home-steps">
+              ${[
+                { n: '01', t: 'Pilih menu', d: 'Jelajahi katalog atau warung favorit, masukkan ke keranjang.', icon: 'search' },
+                { n: '02', t: 'Checkout', d: 'Pilih antar ke ruangan atau ambil sendiri, lalu bayar sesuai metode warung.', icon: 'clipboard-check' },
+                { n: '03', t: 'Diantar ke meja', d: 'Penjual memproses dan mengantar. Status pesanan dikabari via WhatsApp.', icon: 'truck' }
+              ].map((step) => `
+                <div class="home-step">
+                  <span class="eyebrow">Langkah ${step.n}</span>
+                  <div style="display:flex;align-items:center;gap:9px;margin:8px 0 6px;">
+                    <i data-lucide="${step.icon}" style="width:19px;height:19px;color:var(--green);"></i>
+                    <h3 style="font-size:16px;font-weight:800;">${step.t}</h3>
+                  </div>
+                  <p style="color:var(--muted);font-size:13px;line-height:1.6;">${step.d}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA penjual -->
+      <section class="section" style="padding-top:0;padding-bottom:56px;">
+        <div class="container">
+          <div style="position:relative;overflow:hidden;padding:40px;border-radius:30px;background:linear-gradient(135deg,#1f5a42,#133b2d);color:#f4ecd9;text-align:center;">
+            <span class="eyebrow eyebrow--light" style="justify-content:center;">Untuk pegawai Kemnaker</span>
+            <h2 style="margin:10px auto 8px;max-width:620px;color:#fbf2df;font-size:clamp(26px,3vw,38px);">Punya masakan andalan? <em style="color:var(--gold-bright);">Buka warung hari ini.</em></h2>
+            <p style="max-width:520px;margin:0 auto 20px;color:rgba(251,242,223,0.72);font-size:14.5px;line-height:1.6;">
+              Gratis, tanpa biaya admin. Cukup unggah menu, atur metode bayar, dan terima pesanan dari rekan kantor.
+            </p>
+            <button type="button" class="btn btn-gold btn-lg" id="btn-cta-sell-2">
+              <i data-lucide="rocket" style="width:17px;height:17px;"></i> Mulai jualan
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
 }
 
 export function afterRender() {
-    document.getElementById('btn-explore')?.addEventListener('click', () => {
-        Router.navigate('/products');
+  const handleOpenStore = () => {
+    Router.navigate(Auth.isLoggedIn() ? '/dashboard' : '/register');
+  };
+
+  document.getElementById('btn-cta-sell')?.addEventListener('click', handleOpenStore);
+  document.getElementById('btn-cta-sell-2')?.addEventListener('click', handleOpenStore);
+  document.getElementById('btn-open-store')?.addEventListener('click', handleOpenStore);
+  document.getElementById('btn-explore')?.addEventListener('click', () => Router.navigate('/products'));
+
+  document.querySelectorAll('.lapak-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const href = card.getAttribute('href');
+      if (href) {
+        window.location.hash = href.replace(/^#/, '');
+      }
     });
+  });
 
-    const handleOpenStore = () => {
-        Router.navigate(Auth.isLoggedIn() ? '/dashboard' : '/register');
-    };
-
-    document.getElementById('btn-open-store')?.addEventListener('click', handleOpenStore);
-    document.getElementById('btn-cta-sell')?.addEventListener('click', handleOpenStore);
-
-    // Category cards
-    document.querySelectorAll('.category-card').forEach(card => {
-        card.addEventListener('click', () => {
-            Router.navigate('/products?category=' + card.dataset.category);
-        });
-    });
-
-    // Lapak cards
-    document.querySelectorAll('.lapak-card').forEach(card => {
-        card.addEventListener('click', () => {
-            Router.navigate('/lapak/' + card.dataset.userid);
-        });
-    });
-
-    if (window.lucide) lucide.createIcons();
+  if (window.lucide) window.lucide.createIcons();
 }

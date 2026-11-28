@@ -1,16 +1,66 @@
-import Store from '../store.js';
-import Auth from '../auth.js';
-import Router from '../router.js';
-import { formatRupiah, escapeHtml } from '../utils.js';
+import Store from '../store.js?v=24';
+import Auth from '../auth.js?v=24';
+import Router from '../router.js?v=24';
+import { formatRupiah, escapeHtml } from '../utils.js?v=24';
 
 export async function render() {
+    const pageStyle = `
+        <style>
+            .cart-page .cart-item { transition: border-color 0.18s ease, box-shadow 0.18s ease; }
+            .cart-page .cart-item:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+            .cart-page .ci-name { color: var(--ink); font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+            .cart-page .ci-name:hover { color: var(--green); }
+            .cart-page .ci-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+            .cart-page .ci-meta .badge { font-size: 11.5px; }
+            .cart-page .ci-warning { margin-top: 6px; color: var(--red); font-size: 11.5px; font-weight: 800; }
+            .cart-page .cart-qty button { transition: background 0.15s ease, color 0.15s ease; }
+            .cart-page .cart-qty button:hover:not(:disabled) { background: var(--green-soft); color: var(--green); }
+            .cart-page .cart-qty button:disabled { opacity: 0.35; cursor: not-allowed; }
+            .cart-page .ci-subtotal { min-width: 96px; text-align: right; }
+            .cart-page .ci-subtotal small { display: block; color: var(--muted-2); font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+            .cart-page .ci-subtotal strong { display: block; margin-top: 1px; font-family: var(--font-heading); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--green); }
+            .cart-page .btn-remove { color: var(--muted); }
+            .cart-page .btn-remove:hover { color: var(--red); background: var(--red-soft); }
+            .cart-page .cart-summary h2 { font-size: 22px; }
+            @media (max-width: 640px) {
+                .cart-page .page-header { align-items: flex-start; }
+                .cart-page .page-header__action { flex-basis: 100%; }
+                .cart-page .cart-item-image { width: 58px; height: 58px; font-size: 24px; }
+                .cart-page .cart-item-actions { width: 100%; justify-content: space-between; }
+                .cart-page .ci-subtotal { min-width: 0; }
+            }
+            @media (max-width: 400px) {
+                .cart-page .cart-item-actions { flex-wrap: wrap; }
+            }
+        </style>
+    `;
+
+    const pageHeader = `
+        <header class="page-header">
+            <div class="page-header__main">
+                <span class="eyebrow">Keranjang</span>
+                <h1>Keranjang belanja</h1>
+                <p class="page-header__description">Periksa kembali jajanan pilihan Anda, atur jumlahnya, lalu lanjutkan ke pembayaran saat semuanya sudah pas.</p>
+            </div>
+            <div class="page-header__action">
+                <a href="#/products" class="btn btn-secondary btn-sm">
+                    <i data-lucide="arrow-left" style="width:15px;height:15px;"></i> Lanjut belanja
+                </a>
+            </div>
+        </header>
+    `;
+
     if (!Auth.isLoggedIn()) {
         return `
-            <div class="container py-20 text-center fade-in">
-                <div class="text-6xl mb-4 text-muted"><i data-lucide="shopping-cart" class="mx-auto" style="width: 4rem; height: 4rem;"></i></div>
-                <h2 class="text-2xl font-bold mb-4">Anda belum login</h2>
-                <p class="text-muted mb-5">Silakan login untuk melihat keranjang belanja Anda.</p>
-                <a href="#/login" class="btn btn-primary">Login Sekarang</a>
+            ${pageStyle}
+            <div class="cart-page container fade-in">
+                ${pageHeader}
+                <div class="empty-state">
+                    <div class="empty-state-icon"><i data-lucide="lock" style="width:26px;height:26px;"></i></div>
+                    <h3>Anda belum login</h3>
+                    <p>Silakan login untuk melihat keranjang belanja Anda.</p>
+                    <a href="#/login" class="btn btn-primary mt-4">Login sekarang</a>
+                </div>
             </div>
         `;
     }
@@ -19,29 +69,41 @@ export async function render() {
 
     if (cartItems.length === 0) {
         return `
-            <div class="container py-20 text-center fade-in">
-                <div class="empty-state-icon text-6xl mb-4">🛒</div>
-                <h2 class="text-2xl font-bold mb-4">Keranjang Kosong</h2>
-                <p class="text-muted mb-5">Anda belum menambahkan produk apapun ke keranjang.</p>
-                <a href="#/products" class="btn btn-primary">Mulai Belanja</a>
+            ${pageStyle}
+            <div class="cart-page container fade-in">
+                ${pageHeader}
+                <div class="empty-state">
+                    <div class="empty-state-icon">🛒</div>
+                    <h3>Keranjang masih kosong</h3>
+                    <p>Anda belum menambahkan produk apapun ke keranjang. Yuk mulai jelajahi jajanan rekan pegawai Kemnaker.</p>
+                    <a href="#/products" class="btn btn-primary mt-4">Mulai belanja</a>
+                </div>
             </div>
         `;
     }
 
     let subtotal = 0;
     let cartRowsHtml = '';
-    let rowNum = 1;
+    let totalQty = 0;
 
-    for (const item of cartItems) {
-        const product = await Store.getProduct(item.productId);
+    // Ambil semua produk sekaligus (paralel), bukan satu per satu berurutan.
+    const resolvedItems = await Promise.all(
+        cartItems.map(async (item) => ({ item, product: await Store.getProduct(item.productId) }))
+    );
+
+    for (const { item, product } of resolvedItems) {
         if (!product) {
             cartRowsHtml += `
-                <tr>
-                    <td colspan="6" class="text-center text-danger py-3 text-sm">
-                        Produk tidak tersedia
-                        <button class="btn btn-sm btn-danger ml-2 btn-remove" data-id="${item.productId}">Hapus</button>
-                    </td>
-                </tr>
+                <article class="cart-item" style="border-style:dashed;background:var(--paper-2);">
+                    <div class="cart-item-image" style="background:var(--red-soft);">🚫</div>
+                    <div class="cart-item-info">
+                        <h3 style="color:var(--muted);">Produk tidak tersedia</h3>
+                        <p>Produk ini sudah tidak dijual lagi. Hapus dari keranjang untuk melanjutkan.</p>
+                    </div>
+                    <div class="cart-item-actions" style="justify-content:flex-end;">
+                        <button type="button" class="btn btn-sm btn-danger btn-remove" data-id="${item.productId}">Hapus</button>
+                    </div>
+                </article>
             `;
             continue;
         }
@@ -49,92 +111,92 @@ export async function render() {
         const isPreOrder = product.status === 'po';
         const itemTotal = product.price * item.qty;
         subtotal += itemTotal;
+        totalQty += item.qty;
         const isStockInsufficient = !isPreOrder && item.qty > product.stock;
+        const rawImage = typeof product.image === 'string' ? product.image : '';
+        const isImageFile = /^data:image\//i.test(rawImage) || /^https?:\/\//i.test(rawImage);
+        const imageHtml = isImageFile
+            ? `<img src="${rawImage}" alt="${escapeHtml(product.name)}">`
+            : `<span aria-hidden="true">${rawImage && rawImage.length <= 4 ? escapeHtml(rawImage) : '📦'}</span>`;
 
         cartRowsHtml += `
-            <tr class="${isStockInsufficient ? 'bg-red-50' : ''}" style="border-bottom: 1px solid var(--border-glass);">
-                <td class="py-3 px-3 text-center text-sm text-muted">${rowNum++}</td>
-                <td class="py-3 px-3">
-                    <a href="#/product/${product.id}" class="font-semibold hover:text-primary transition-colors" style="color: var(--text-primary);">${escapeHtml(product.name)}</a>
-                    ${isPreOrder ? '<span class="text-xs font-semibold ml-1" style="color:#d97706;">(Pre-Order)</span>' : ''}
-                    ${isStockInsufficient ? `<div class="text-danger text-xs mt-0.5">Stok hanya tersisa ${product.stock}</div>` : ''}
-                </td>
-                <td class="py-3 px-3 text-right text-sm" style="white-space:nowrap;">${formatRupiah(product.price)}</td>
-                <td class="py-3 px-3 text-center">
-                    <div class="cart-qty flex flex-center border card" style="display:inline-flex; border-radius: 6px; overflow:hidden;">
-                        <button class="px-2 py-1 text-secondary btn-qty-change" style="font-size:1rem; line-height:1;" data-id="${product.id}" data-change="-1">−</button>
-                        <span class="px-3 py-1 font-medium" style="min-width:2rem; text-align:center;">${item.qty}</span>
-                        <button class="px-2 py-1 text-secondary btn-qty-change" style="font-size:1rem; line-height:1;" data-id="${product.id}" data-change="1" ${(!isPreOrder && item.qty >= product.stock) ? 'disabled style="opacity:0.4;"' : ''}>+</button>
+            <article class="cart-item">
+                <div class="cart-item-image">${imageHtml}</div>
+
+                <div class="cart-item-info">
+                    <h3>
+                        <a href="#/product/${product.id}" class="ci-name">${escapeHtml(product.name)}</a>
+                    </h3>
+                    <p class="ci-meta">
+                        ${formatRupiah(product.price)} / ${escapeHtml(product.unit || 'pcs')}
+                        ${isPreOrder ? '<span class="badge badge-gold" style="margin-left:6px;">Pre-order</span>' : ''}
+                        ${(!isPreOrder && product.minOrder > 1) ? `<span class="badge badge-outline" style="margin-left:6px;">Min. ${product.minOrder}</span>` : ''}
+                    </p>
+                    ${isStockInsufficient ? `<p class="ci-warning">Stok tersisa ${product.stock} — kurangi jumlah sebelum checkout.</p>` : ''}
+                </div>
+
+                <div class="cart-item-actions">
+                    <div class="cart-qty">
+                        <button type="button" class="btn-qty-change" data-id="${product.id}" data-change="-1" aria-label="Kurangi jumlah">−</button>
+                        <span>${item.qty}</span>
+                        <button type="button" class="btn-qty-change" data-id="${product.id}" data-change="1" aria-label="Tambah jumlah" ${(!isPreOrder && item.qty >= product.stock) ? 'disabled' : ''}>+</button>
                     </div>
-                </td>
-                <td class="py-3 px-3 text-right font-bold" style="white-space:nowrap; color: var(--accent-primary);">${formatRupiah(itemTotal)}</td>
-                <td class="py-3 px-3 text-center">
-                    <button class="btn btn-icon text-muted hover:text-red-500 p-1 transition-colors btn-remove" style="border-radius: var(--radius-full);" data-id="${product.id}">
+
+                    <div class="ci-subtotal">
+                        <small>Subtotal</small>
+                        <strong>${formatRupiah(itemTotal)}</strong>
+                    </div>
+
+                    <button type="button" class="btn btn-icon btn-remove" data-id="${product.id}" title="Hapus produk" aria-label="Hapus ${escapeHtml(product.name)} dari keranjang">
                         <i data-lucide="trash-2" style="width:16px;height:16px;"></i>
                     </button>
-                </td>
-            </tr>
+                </div>
+            </article>
         `;
     }
 
     const total = subtotal;
 
     return `
-        <div class="cart-page container py-8 fade-in">
-            <h1 class="text-3xl font-bold mb-5 flex flex-center gap-2">
-                <i data-lucide="shopping-cart" class="w-8 h-8 text-primary"></i> Keranjang Belanja
-            </h1>
-            
-            <div class="grid grid-3 gap-8">
-                <!-- Cart Table -->
-                <div class="lg:col-span-2 cart-items" style="min-width: 0; max-width: 100%;">
-                    <div class="card border" style="overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch;">
-                        <table style="width:100%; min-width: 650px; border-collapse: collapse; font-size: 0.9rem;">
-                            <thead>
-                                <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-glass);">
-                                    <th class="py-3 px-3 text-center text-muted font-semibold" style="width:40px;">No</th>
-                                    <th class="py-3 px-3 text-left text-muted font-semibold">Nama Produk</th>
-                                    <th class="py-3 px-3 text-right text-muted font-semibold" style="white-space:nowrap;">Harga Satuan</th>
-                                    <th class="py-3 px-3 text-center text-muted font-semibold">Jumlah</th>
-                                    <th class="py-3 px-3 text-right text-muted font-semibold">Subtotal</th>
-                                    <th class="py-3 px-3" style="width:50px;"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${cartRowsHtml}
-                            </tbody>
-                        </table>
+        ${pageStyle}
+        <div class="cart-page container fade-in">
+            ${pageHeader}
+
+            <div class="cart-layout">
+                <section class="cart-items" aria-label="Daftar produk di keranjang">
+                    ${cartRowsHtml}
+                </section>
+
+                <aside class="cart-summary" aria-label="Ringkasan belanja">
+                    <span class="eyebrow">Ringkasan</span>
+                    <h2 style="margin-top:6px;">Ringkasan belanja</h2>
+                    <p class="text-sm text-muted" style="margin-top:5px;">${cartItems.length} jenis produk · ${totalQty} item</p>
+
+                    <div class="divider" style="margin:14px 0 6px;"></div>
+
+                    <div class="cart-summary-row">
+                        <span class="text-muted">Total harga</span>
+                        <span class="font-bold" style="color:var(--ink);">${formatRupiah(subtotal)}</span>
                     </div>
-                </div>
-                
-                <!-- Cart Summary -->
-                <div class="lg:col-span-1">
-                    <div class="card p-5 sticky top-24 border-t-4 border-t-primary">
-                        <h3 class="text-xl font-bold mb-4">Ringkasan Belanja</h3>
-                        
-                        <div class="gap-3 mb-5 text-sm">
-                            <div class="flex flex-between cart-summary-row">
-                                <span class="text-secondary">Total Harga (${cartItems.length} barang)</span>
-                                <span class="font-semibold">${formatRupiah(subtotal)}</span>
-                            </div>
-                            <div class="flex flex-between cart-summary-row">
-                                <span class="text-secondary">Ongkos Kirim</span>
-                                <span class="font-semibold text-success">Gratis</span>
-                            </div>
-                        </div>
-                        
-                        <div class="border-t pt-4 mb-5">
-                            <div class="flex flex-between cart-summary-total">
-                                <span class="font-bold text-lg">Total Belanja</span>
-                                <span class="font-bold text-2xl text-accent">${formatRupiah(total)}</span>
-                            </div>
-                        </div>
-                        
-                        <button class="btn btn-primary btn-block py-3 text-lg font-bold" id="btn-checkout">
-                            Beli Sekarang
-                        </button>
+                    <div class="cart-summary-row">
+                        <span class="text-muted">Ongkos kirim</span>
+                        <span class="font-bold text-success">Gratis</span>
                     </div>
-                </div>
+
+                    <div class="cart-summary-total" style="margin-top:10px;">
+                        <span>Total belanja</span>
+                        <span>${formatRupiah(total)}</span>
+                    </div>
+
+                    <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-checkout" style="margin-top:16px;">
+                        Beli sekarang
+                        <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                    </button>
+
+                    <p class="text-xs text-muted" style="margin-top:11px;text-align:center;line-height:1.65;">
+                        Pesanan diproses penjual setelah pembayaran dikonfirmasi.
+                    </p>
+                </aside>
             </div>
         </div>
     `;
@@ -165,13 +227,7 @@ export function afterRender() {
                 
                 if (newQty !== cartItem.qty) {
                     Store.updateCartQty(productId, newQty);
-                    const appDiv = document.getElementById('app');
-                    if (appDiv) {
-                        import('./cart.js').then(async module => {
-                            appDiv.innerHTML = await module.render();
-                            module.afterRender();
-                        });
-                    }
+                    Router.handleRoute();
                 }
             }
         });
@@ -183,21 +239,7 @@ export function afterRender() {
             const productId = e.currentTarget.dataset.id;
             if (confirm('Hapus produk ini dari keranjang?')) {
                 Store.removeFromCart(productId);
-                
-                const cartBadge = document.getElementById('cart-badge');
-                if (cartBadge) {
-                    const count = Store.getCartCount();
-                    cartBadge.textContent = count;
-                    cartBadge.style.display = count > 0 ? 'flex' : 'none';
-                }
-
-                const appDiv = document.getElementById('app');
-                if (appDiv) {
-                    import('./cart.js').then(async module => {
-                        appDiv.innerHTML = await module.render();
-                        module.afterRender();
-                    });
-                }
+                Router.handleRoute();
             }
         });
     });
