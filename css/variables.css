@@ -1,38 +1,55 @@
+/* ==========================================================================
+   e-Lapak — Design tokens
+   Dipadukan dari design language "Caca Bumbu":
+   kertas hangat, hijau daun, emas, serif Fraunces + Plus Jakarta Sans.
+   Nama variabel lama tetap dipertahankan sebagai alias agar halaman lama
+   tidak pecah saat migrasi bertahap.
+   ========================================================================== */
+
 :root {
-  /* Colors - SaleCraft Light Palette (Default) */
-  --bg-primary: #F8F8F8;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #f1f1f1;
-  --bg-glass: #ffffff;
-  --bg-glass-hover: #f9fafb;
-  --border-glass: #e5e7eb;
-  
-  --accent-primary: #227D92;
-  --accent-primary-hover: #1b6374;
-  --accent-secondary: #F1E0E0;
-  --accent-warm: #f59e0b;
-  
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #9ca3af;
-  
-  --success: #10b981;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --info: #3b82f6;
+  color-scheme: light;
 
-  /* Gradients */
-  --gradient-hero: linear-gradient(135deg, #227D92 0%, #1b6374 100%);
-  --gradient-card: linear-gradient(135deg, rgba(34,125,146, 0.05), rgba(34,125,146, 0.01));
-  --gradient-warm: linear-gradient(135deg, #f59e0b, #ef4444);
+  /* ------------------------------- Permukaan ------------------------------ */
+  --bg: #f7f2e7;
+  --bg-deep: #efe7d7;
+  --paper: #fffdf8;
+  --paper-2: #fbf6ec;
 
-  /* Shadows - Flat & Clean */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 15px rgba(34, 125, 146, 0.3);
+  /* --------------------------------- Tinta -------------------------------- */
+  --ink: #18372a;
+  --ink-2: #334f41;
+  --muted: #748077;
+  --muted-2: #919b93;
+  --line: #e6ddcc;
+  --line-strong: #d7cab4;
 
-  /* Spacing */
+  /* -------------------------------- Aksen --------------------------------- */
+  --green: #1f5a42;
+  --green-2: #2c7255;
+  --green-dark: #133b2d;
+  --green-ink: #0f2d22;
+  --green-soft: #e7f0e9;
+  --green-wash: #f0f6f1;
+
+  --gold: #e8a33e;
+  --gold-bright: #f1b75b;
+  --gold-deep: #b9781f;
+  --gold-soft: #fbefd7;
+
+  --clay: #c77250;
+  --clay-soft: #f9e9e0;
+  --red: #cc5c45;
+  --red-soft: #fbe9e4;
+  --blue: #4c6f89;
+  --blue-soft: #eaf1f6;
+
+  /* ------------------------------- Bayangan ------------------------------- */
+  --shadow-sm: 0 1px 2px rgba(39, 51, 39, 0.04), 0 4px 14px rgba(54, 50, 32, 0.035);
+  --shadow-md: 0 2px 4px rgba(39, 51, 39, 0.04), 0 14px 40px rgba(54, 50, 32, 0.08);
+  --shadow-lg: 0 24px 70px rgba(20, 38, 28, 0.2);
+  --shadow-glow: 0 0 0 3px rgba(31, 90, 66, 0.12);
+
+  /* -------------------------------- Jarak --------------------------------- */
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
   --space-md: 1rem;
@@ -41,18 +58,17 @@
   --space-2xl: 3rem;
   --space-3xl: 4rem;
 
-  /* Border Radius - Squarer for ecommerce */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-full: 9999px;
+  /* ------------------------------- Radius --------------------------------- */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
 
-  /* Fonts */
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  /* -------------------------------- Font ---------------------------------- */
+  --font-heading: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Font Sizes */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -63,42 +79,95 @@
   --text-4xl: 2.5rem;
   --text-5xl: 3rem;
 
-  /* Transitions */
+  /* ------------------------------ Transisi -------------------------------- */
   --transition-fast: 0.15s ease;
-  --transition-normal: 0.3s ease;
-  --transition-slow: 0.5s ease;
+  --transition-normal: 0.25s ease;
+  --transition-slow: 0.45s ease;
 
-  /* Z-index */
+  /* ------------------------------ Z-index --------------------------------- */
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 300;
   --z-toast: 400;
 
-  /* Container */
-  --container-max: 1200px;
+  --container-max: 1240px;
+  --nav-h: 74px;
+  --bottom-nav-h: 68px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ======================= Alias kompatibilitas (lama) ==================== */
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--paper);
+  --bg-tertiary: var(--bg-deep);
+  --bg-glass: rgba(255, 253, 248, 0.88);
+  --bg-glass-hover: #ffffff;
+  --border-glass: var(--line);
+
+  --accent-primary: var(--green);
+  --accent-primary-hover: var(--green-2);
+  --accent-secondary: var(--green-soft);
+  --accent-warm: var(--gold);
+
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--muted);
+
+  --success: var(--green-2);
+  --danger: var(--red);
+  --warning: var(--gold);
+  --info: var(--blue);
+
+  --gradient-hero: linear-gradient(135deg, #1f5a42 0%, #133b2d 100%);
+  --gradient-card: linear-gradient(135deg, rgba(232, 163, 62, 0.12), rgba(31, 90, 66, 0.05));
+  --gradient-warm: linear-gradient(135deg, #efb457 0%, #e8a33e 100%);
 }
 
-[data-theme="dark"] {
-  /* Colors - SaleCraft Dark Palette */
-  --bg-primary: #0f172a;
-  --bg-secondary: #1e293b;
-  --bg-tertiary: #334155;
-  --bg-glass: rgba(30, 41, 59, 0.7);
-  --bg-glass-hover: rgba(30, 41, 59, 0.9);
-  --border-glass: rgba(255, 255, 255, 0.1);
-  
-  --accent-primary: #38bdf8;
-  --accent-primary-hover: #7dd3fc;
-  --accent-secondary: #227D92;
-  
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #64748b;
-  
-  --gradient-hero: linear-gradient(135deg, #38bdf8 0%, #227D92 100%);
-  --gradient-card: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(34, 125, 146, 0.1));
-  
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.4);
+/* ------------------------------ Mode gelap -------------------------------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #101d17;
+  --bg-deep: #0b1611;
+  --paper: #16261e;
+  --paper-2: #1b2e25;
+
+  --ink: #f2ead9;
+  --ink-2: #d3dbd2;
+  --muted: #97a49a;
+  --muted-2: #7d8a80;
+  --line: #27392f;
+  --line-strong: #35493d;
+
+  --green: #3f8f6a;
+  --green-2: #4ba37a;
+  --green-dark: #2a6a4e;
+  --green-soft: #1f3a2c;
+  --green-wash: #182b22;
+
+  --gold-soft: #3a2e17;
+  --clay-soft: #3a271f;
+  --red-soft: #3a2320;
+  --blue-soft: #1e2c33;
+
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--paper);
+  --bg-tertiary: var(--bg-deep);
+  --bg-glass: rgba(22, 38, 30, 0.9);
+  --bg-glass-hover: #1b2e25;
+  --border-glass: var(--line);
+
+  --accent-primary: var(--green);
+  --accent-primary-hover: var(--green-2);
+  --accent-secondary: var(--green-soft);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--muted);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.32), 0 14px 40px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 0 3px rgba(63, 143, 106, 0.22);
+
+  --gradient-hero: linear-gradient(135deg, #1f4f3a 0%, #0d231a 100%);
+  --gradient-card: linear-gradient(135deg, rgba(232, 163, 62, 0.14), rgba(63, 143, 106, 0.08));
 }

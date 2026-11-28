@@ -1,44 +1,298 @@
-import Auth from '../auth.js';
-import Store from '../store.js';
-import Router from '../router.js';
-import { showToast } from '../utils.js';
-import { showModal } from '../components/modal.js';
+import Auth from '../auth.js?v=24';
+import Store from '../store.js?v=24';
+import Router from '../router.js?v=24';
+import { showToast } from '../utils.js?v=24';
+import { showModal } from '../components/modal.js?v=24';
 
 export function render() {
     return `
-        <div class="auth-page min-h-[80vh] flex flex-center py-12 px-4 sm:px-6 lg:px-8 fade-in">
-            <div class="auth-card card p-6" style="width: 100%; max-width: 21rem; border-radius: var(--radius-lg); box-shadow: var(--shadow-md);">
-                <div class="text-center" style="margin-bottom: 25px;">
-                    <h2 class="auth-title text-3xl font-extrabold text-gray-800" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
-                        Masuk ke <img src="img/umkm.png" alt="UMKM Kemnaker" style="height: 2.25rem; width: auto; vertical-align: middle;">
-                    </h2>
-                    <p class="text-muted" style="margin: 0; padding: 0; font-size: 14px;">Selamat datang kembali!</p>
-                </div>
+        <style>
+            .login-page {
+                position: relative;
+            }
 
-                <div id="login-error" class="form-error hidden mb-4 p-3 bg-red-100 text-red-700 rounded text-sm"></div>
+            .auth-shell {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 16px;
+                width: 100%;
+                max-width: 460px;
+            }
 
-                <form id="login-form" style="display: flex; flex-direction: column; gap: 1rem;">
-                    <div class="form-group" style="margin: 0;">
-                        <label for="email" class="form-label block text-sm font-bold text-primary" style="margin-bottom: 2px; color: var(--accent-primary);">Email</label>
-                        <input type="email" id="email" required class="form-input px-3 py-2 border rounded-md focus:ring-primary focus:border-primary" style="width: 100%;" placeholder="contoh@email.com">
+            .auth-card.login-card {
+                position: relative;
+                max-width: 436px;
+                padding: 34px 32px 28px;
+                border-radius: 28px;
+                background:
+                    radial-gradient(circle at 100% 0, rgba(232, 163, 62, 0.09), transparent 13rem),
+                    var(--paper);
+                box-shadow: var(--shadow-md);
+                overflow: hidden;
+            }
+
+            .login-card::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                right: 0;
+                left: 0;
+                height: 4px;
+                background: linear-gradient(90deg, var(--green), var(--green-2) 55%, var(--gold));
+            }
+
+            .auth-brand {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 11px;
+                margin-bottom: 22px;
+            }
+
+            .auth-brand__logo {
+                display: flex;
+                width: 46px;
+                height: 46px;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                background: var(--paper);
+                box-shadow: var(--shadow-sm);
+                overflow: hidden;
+            }
+
+            .auth-brand__logo img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                padding: 3px;
+            }
+
+            .auth-brand__text {
+                display: flex;
+                flex-direction: column;
+                line-height: 1.1;
+            }
+
+            .auth-brand__text strong {
+                font-family: var(--font-heading);
+                font-size: 20px;
+                font-weight: 600;
+                letter-spacing: -0.02em;
+                color: var(--ink);
+            }
+
+            .auth-brand__text small {
+                color: var(--muted);
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: 0.16em;
+                text-transform: uppercase;
+            }
+
+            .auth-heading {
+                margin-bottom: 22px;
+                text-align: center;
+            }
+
+            .auth-heading .auth-title {
+                margin: 6px 0 6px;
+                color: var(--ink);
+            }
+
+            .auth-heading .auth-title em {
+                color: var(--green);
+                font-style: italic;
+                font-weight: 600;
+            }
+
+            .auth-subtitle {
+                max-width: 300px;
+                margin: 0 auto;
+                color: var(--muted);
+                font-size: 13.5px;
+                line-height: 1.6;
+            }
+
+            .auth-form {
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .auth-form .form-group {
+                margin-bottom: 0;
+            }
+
+            .auth-label-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+            }
+
+            .auth-field {
+                position: relative;
+            }
+
+            .auth-field__icon {
+                position: absolute;
+                top: 50%;
+                left: 14px;
+                width: 17px;
+                height: 17px;
+                transform: translateY(-50%);
+                color: var(--muted);
+                pointer-events: none;
+                transition: color var(--transition-fast);
+            }
+
+            .auth-field .form-input {
+                min-height: 48px;
+                padding-left: 42px;
+            }
+
+            .auth-field:focus-within .auth-field__icon {
+                color: var(--green);
+            }
+
+            .auth-link {
+                color: var(--green);
+                font-size: 12.5px;
+                font-weight: 700;
+                line-height: 1;
+                transition: color var(--transition-fast);
+            }
+
+            .auth-link:hover {
+                color: var(--green-2);
+                text-decoration: underline;
+            }
+
+            #login-error {
+                margin-bottom: 15px;
+            }
+
+            .auth-submit {
+                min-height: 50px;
+                margin-top: 4px;
+                font-size: 15px;
+            }
+
+            .auth-footer {
+                margin-top: 20px;
+                padding-top: 18px;
+                border-top: 1px solid var(--line);
+            }
+
+            .auth-footer p {
+                color: var(--muted);
+                font-size: 13px;
+            }
+
+            .auth-footer__link {
+                color: var(--green);
+                font-weight: 800;
+                text-decoration: underline;
+                text-decoration-color: rgba(31, 90, 66, 0.28);
+                text-underline-offset: 3px;
+                transition: color var(--transition-fast), text-decoration-color var(--transition-fast);
+            }
+
+            .auth-footer__link:hover {
+                color: var(--green-2);
+                text-decoration-color: currentColor;
+            }
+
+            .auth-note {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 7px;
+                color: var(--muted);
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: center;
+            }
+
+            .auth-note svg {
+                width: 14px;
+                height: 14px;
+                color: var(--gold-deep);
+            }
+
+            @media (max-width: 640px) {
+                .auth-card.login-card {
+                    padding: 26px 22px 22px;
+                    border-radius: 24px;
+                }
+
+                .auth-brand {
+                    margin-bottom: 18px;
+                }
+
+                .auth-heading {
+                    margin-bottom: 18px;
+                }
+
+                .auth-heading .auth-title {
+                    font-size: 27px;
+                }
+            }
+        </style>
+        <div class="auth-page login-page fade-in">
+            <div class="auth-shell">
+                <div class="auth-card login-card">
+                    <div class="auth-brand">
+                        <img src="img/umkm-wordmark.png" alt="UMKM Kemnaker" class="auth-wordmark">
                     </div>
 
-                    <div class="form-group" style="margin: 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-                            <label for="password" class="form-label block text-sm font-bold text-primary" style="margin-bottom: 0; color: var(--accent-primary);">Password</label>
-                            <a href="javascript:void(0)" id="btn-forgot-password" class="hover:underline font-medium" style="color: #888888; font-size: 14px;">Lupa Password?</a>
+                    <div class="auth-heading">
+                        <span class="eyebrow">Selamat datang kembali</span>
+                        <h1 class="auth-title">Masuk ke <em>akun Anda</em></h1>
+                        <p class="auth-subtitle">Jajan dari rekan kantor, diantar sampai meja kerja.</p>
+                    </div>
+
+                    <div id="login-error" class="form-error hidden" role="alert"></div>
+
+                    <form id="login-form" class="auth-form">
+                        <div class="form-group">
+                            <label for="email" class="form-label">Email</label>
+                            <div class="auth-field">
+                                <i data-lucide="mail" class="auth-field__icon"></i>
+                                <input type="email" id="email" required class="form-input" placeholder="nama@kemnaker.go.id" autocomplete="email">
+                            </div>
                         </div>
-                        <input type="password" id="password" required class="form-input px-3 py-2 border rounded-md focus:ring-primary focus:border-primary" style="width: 100%;" placeholder="••••••••">
+
+                        <div class="form-group">
+                            <div class="auth-label-row">
+                                <label for="password" class="form-label">Password</label>
+                                <a href="javascript:void(0)" id="btn-forgot-password" class="auth-link">Lupa password?</a>
+                            </div>
+                            <div class="auth-field">
+                                <i data-lucide="lock" class="auth-field__icon"></i>
+                                <input type="password" id="password" required class="form-input" placeholder="••••••••" autocomplete="current-password">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block auth-submit">
+                            Masuk
+                            <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                        </button>
+                    </form>
+
+                    <div class="auth-footer">
+                        <p>Belum punya akun? <a href="#/register" class="auth-footer__link">Daftar di sini</a></p>
                     </div>
-
-                    <button type="submit" class="btn btn-primary btn-block py-2.5 px-4 border border-transparent rounded-md text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary" style="width: 100%; margin-top: 0.5rem;">
-                        Masuk
-                    </button>
-                </form>
-
-                <div class="auth-footer mt-6 text-center">
-                    <p class="text-sm text-muted">Belum punya akun? <a href="#/register" class="font-medium text-primary hover:text-primary-dark hover:underline">Daftar di sini</a></p>
                 </div>
+
+                <p class="auth-note">
+                    <i data-lucide="shield-check"></i>
+                    Khusus pegawai Kemnaker &middot; gratis ongkir kantor
+                </p>
             </div>
         </div>
     `;
@@ -189,7 +443,7 @@ export function afterRender(params) {
                                     const resetLink = `https://umkm-kemnaker.vercel.app/#/login?reset=${user.id}&token=${resetToken}`;
                                     const text = `Halo Kak *${user.name}*,\n\nSilakan klik tautan berikut untuk mengubah kata sandi akun e-lapak Anda:\n\n${resetLink}\n\nAbaikan pesan ini jika Anda tidak merasa meminta reset kata sandi.`;
                                     
-                                    const res = await fetch(`https://projection-everything-solve-gods.trycloudflare.com/message/sendText/umkm-kemnaker`, {
+                                    const res = await fetch(`https://cilebut-one.tail183564.ts.net/message/sendText/umkm-kemnaker`, {
                                         method: 'POST',
                                         headers: {
                                             'Content-Type': 'application/json',

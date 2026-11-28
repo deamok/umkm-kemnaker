@@ -1,25 +1,25 @@
-import Router from './router.js';
-import Store from './store.js';
-import { initToastContainer } from './components/toast.js';
-import { renderNavbar, initNavbar } from './components/navbar.js';
-import { renderFooter } from './components/footer.js';
+import Router from './router.js?v=24';
+import Store from './store.js?v=24';
+import { initToastContainer } from './components/toast.js?v=24';
+import { renderNavbar, initNavbar } from './components/navbar.js?v=24';
+import { renderFooter } from './components/footer.js?v=24';
 
 // Import all page modules
-import * as HomePage from './pages/home.js';
-import * as LoginPage from './pages/login.js';
-import * as RegisterPage from './pages/register.js';
-import * as ProductsPage from './pages/products.js';
-import * as ProductDetailPage from './pages/productDetail.js';
-import * as CartPage from './pages/cart.js';
-import * as CheckoutPage from './pages/checkout.js';
-import * as LapakPage from './pages/lapak.js';
-import * as DashboardPage from './pages/dashboard.js';
-import * as OrdersPage from './pages/orders.js';
-import * as ProfilePage from './pages/profile.js';
-import * as ChatsPage from './pages/chats.js';
-import * as ChatRoomPage from './pages/chatRoom.js';
-import * as UploadQrisPage from './pages/uploadQris.js';
-import * as BayarQrisPage from './pages/bayarQris.js';
+import * as HomePage from './pages/home.js?v=24';
+import * as LoginPage from './pages/login.js?v=24';
+import * as RegisterPage from './pages/register.js?v=24';
+import * as ProductsPage from './pages/products.js?v=24';
+import * as ProductDetailPage from './pages/productDetail.js?v=24';
+import * as CartPage from './pages/cart.js?v=24';
+import * as CheckoutPage from './pages/checkout.js?v=24';
+import * as LapakPage from './pages/lapak.js?v=24';
+import * as DashboardPage from './pages/dashboard.js?v=24';
+import * as OrdersPage from './pages/orders.js?v=24';
+import * as ProfilePage from './pages/profile.js?v=24';
+import * as ChatsPage from './pages/chats.js?v=24';
+import * as ChatRoomPage from './pages/chatRoom.js?v=24';
+import * as UploadQrisPage from './pages/uploadQris.js?v=24';
+import * as BayarQrisPage from './pages/bayarQris.js?v=24';
 
 // Initialize Store and Global Components
 Store.init();
@@ -33,7 +33,7 @@ function createRoute(page) {
       const navbarHtml = await renderNavbar();
       return `
         ${navbarHtml}
-        <main id="main-content">
+        <main id="main-content" class="page-main">
           ${pageHtml}
         </main>
         ${renderFooter()}

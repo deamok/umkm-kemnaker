@@ -1,4 +1,4 @@
-import Store from './store.js';
+import Store from './store.js?v=24';
 
 // Key localStorage yang digunakan konsisten di auth dan store
 const SESSION_KEY = 'elapak_current_user';

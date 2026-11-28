@@ -3,6 +3,9 @@ backups/
 *.zip
 *.tar.gz
 
+# Dev preview / screenshot harness (lokal, tidak ikut deploy)
+.shots/
+
 # Python & Caches
 __pycache__/
 *.py[cod]
@@ -14,3 +17,6 @@ __pycache__/
 Thumbs.db
 *.tmp
 .env
+
+# QR lokal (dibuat dengan buat_qr.py)
+qr-lokal.png

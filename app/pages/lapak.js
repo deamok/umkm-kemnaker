@@ -1,95 +1,87 @@
-import Store from '../store.js';
-import { timeAgo, escapeHtml } from '../utils.js';
-import { renderProductCard } from '../components/productCard.js';
+import Store from '../store.js?v=24';
+import { timeAgo, escapeHtml } from '../utils.js?v=24';
+import { renderProductCard } from '../components/productCard.js?v=24';
 
 export async function render(params) {
-    const userId = params.id;
-    const lapak = await Store.getLapak(userId);
-    const seller = await Store.getUser(userId);
+  const userId = params.id;
+  const [lapak, seller, products] = await Promise.all([
+    Store.getLapak(userId),
+    Store.getUser(userId),
+    Store.getProductsBySeller(userId)
+  ]);
 
-    if (!lapak || !seller) {
-        return `
-            <div class="container mt-10 text-center fade-in">
-                <i data-lucide="store" class="mx-auto text-muted mb-4" style="width: 5rem; height: 5rem;"></i>
-                <h2 class="text-3xl font-bold font-heading">Lapak tidak ditemukan</h2>
-                <p class="text-muted mt-2">Lapak yang Anda cari tidak ada atau telah dihapus.</p>
-                <a href="#/" class="btn btn-primary mt-6 inline-block px-6 py-2 card">Kembali ke Beranda</a>
-            </div>
-        `;
-    }
-
-    const products = await Store.getProductsBySeller(userId);
-
-    let bannerStyle = `background: linear-gradient(135deg, var(--color-primary), var(--color-accent))`;
-    if (lapak.banner) {
-        if (lapak.banner.startsWith('data:image') || lapak.banner.startsWith('http')) {
-            bannerStyle = `background: url('${lapak.banner}') center/cover`;
-        } else {
-            bannerStyle = `background: ${lapak.banner}`;
-        }
-    }
-
+  if (!lapak || !seller) {
     return `
-        <div class="lapak-page fade-in pb-10">
-            <div class="lapak-header relative">
-                <div class="lapak-banner h-48 md:h-64 bg-cover bg-center" style="width: 100%; ${bannerStyle}" ></div>
-                <div class="container relative px-4" style="margin-top: -4rem; padding-bottom: 2rem;">
-                    <div class="card backdrop-blur-md p-6 border text-center" style="display: flex; flex-direction: column; align-items: center; gap: 1rem; position: relative; z-index: 10; overflow: visible;">
-                        <div class="lapak-detail-avatar bg-white" style="width: 8rem; height: 8rem; border-radius: 50%; border: 4px solid white; box-shadow: var(--shadow-sm); overflow: hidden; display: flex; justify-content: center; align-items: center; margin-top: -3rem; background: white;">
-                            ${seller.avatar && seller.avatar.startsWith('data:image') ? `<img src="${seller.avatar}" style="width:100%; height:100%; object-fit: cover;">` : `<span style="font-size:4rem;">${seller.avatar || '🏪'}</span>`}
-                        </div>
-                        <div class="lapak-detail-info" style="width: 100%;">
-                            <h1 class="lapak-name font-heading font-bold" style="font-size: 1.8rem; margin-bottom: 0.5rem;">${escapeHtml(lapak.name)}</h1>
-                            <p class="lapak-desc text-muted" style="max-width: 600px; margin: 0 auto;">${escapeHtml(lapak.description || 'Tidak ada deskripsi')}</p>
-                            
-                            ${(lapak.eselon1 || lapak.bagian || lapak.gedung) ? `
-                                <div class="lapak-location-details text-xs text-muted mt-2" style="background: var(--bg-tertiary); padding: 0.5rem 1rem; border-radius: var(--radius-md); display: inline-block; max-width: 500px; margin: 0.5rem auto 0 auto; border: 1px solid var(--border-glass);">
-                                    <div style="font-weight: 600; color: var(--accent-primary); margin-bottom: 2px;">
-                                        <i data-lucide="map-pin" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:4px;"></i>
-                                        <span style="vertical-align:middle;">Lokasi Kantor Penjual</span>
-                                    </div>
-                                    <div class="text-[11px]">
-                                        ${lapak.eselon1 ? `<span>${escapeHtml(lapak.eselon1)}</span>` : ''} 
-                                        ${lapak.eselon2 ? `<span> &bull; ${escapeHtml(lapak.eselon2)}</span>` : ''} 
-                                        ${lapak.bagian ? `<span> &bull; ${escapeHtml(lapak.bagian)}</span>` : ''}
-                                    </div>
-                                    ${(lapak.gedung || lapak.lantai) ? `
-                                        <div class="text-[11px] font-semibold mt-0.5 text-secondary">
-                                            ${lapak.gedung ? `<span>${escapeHtml(lapak.gedung)}</span>` : ''} 
-                                            ${lapak.lantai ? `<span style="margin-left: 6px;">${escapeHtml(lapak.lantai)}</span>` : ''}
-                                        </div>
-                                    ` : ''}
-                                </div>
-                            ` : ''}
-
-                            <div class="lapak-stats flex flex-wrap justify-center gap-6 mt-4 text-sm font-medium text-secondary">
-                                <div style="display: flex; align-items: center;"><i data-lucide="box" style="width:18px;height:18px;margin-right:4px;" class="text-primary"></i> ${products.length} Produk</div>
-                                <div style="display: flex; align-items: center;"><i data-lucide="clock" style="width:18px;height:18px;margin-right:4px;" class="text-primary"></i> Bergabung ${timeAgo(lapak.createdAt)}</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="container lapak-products px-4">
-                <h2 class="text-2xl font-heading font-bold mb-5 flex flex-center"><i data-lucide="grid" class="mr-2 text-primary"></i> Produk dari ${lapak.name}</h2>
-                
-                ${products.length > 0 ? `
-                    <div class="product-grid grid grid-4 gap-4">
-                        ${products.map(p => renderProductCard(p, seller)).join('')}
-                    </div>
-                ` : `
-                    <div class="empty-state text-center py-16 card border border-dashed">
-                        <i data-lucide="package" class="mx-auto text-muted mb-4" style="width: 4rem; height: 4rem;"></i>
-                        <h3 class="text-xl font-bold text-secondary">Belum ada produk</h3>
-                        <p class="text-muted mt-2">Lapak ini belum menambahkan produk apapun.</p>
-                    </div>
-                `}
-            </div>
+      <div class="container" style="padding-top:64px;padding-bottom:80px;">
+        <div class="empty-state">
+          <div class="empty-state-icon">🏪</div>
+          <h3>Lapak tidak ditemukan</h3>
+          <p>Lapak yang Anda cari tidak ada atau sudah dihapus.</p>
+          <a href="#/" class="btn btn-primary mt-4">Kembali ke beranda</a>
         </div>
+      </div>
     `;
+  }
+
+  const hasBanner = lapak.banner && (lapak.banner.startsWith('data:image') || lapak.banner.startsWith('http'));
+  const bannerStyle = hasBanner
+    ? `background-image:url('${lapak.banner}');background-size:cover;background-position:center;`
+    : '';
+
+  const avatar = seller.avatar?.startsWith('data:image')
+    ? `<img src="${seller.avatar}" alt="${escapeHtml(seller.name || '')}">`
+    : `<span style="font-size:44px;">${seller.avatar || '🏪'}</span>`;
+
+  const locationItems = [
+    lapak.eselon1 || seller.eselon1,
+    lapak.eselon2 || seller.eselon2,
+    lapak.bagian || seller.bagian,
+    lapak.gedung,
+    lapak.lantai
+  ].filter(Boolean);
+
+  return `
+    <div class="lapak-page fade-in">
+      <div class="lapak-banner ${hasBanner ? 'has-image' : ''}" style="${bannerStyle}">
+        <span class="lapak-banner__pattern"></span>
+      </div>
+
+      <div class="container">
+        <div class="lapak-info">
+          <div class="lapak-avatar">${avatar}</div>
+          <span class="badge badge-green">Warung Kemnaker</span>
+          <h1 class="lapak-name">${escapeHtml(lapak.name)}</h1>
+          <p class="lapak-desc">${escapeHtml(lapak.description || 'Belum ada deskripsi warung.')}</p>
+
+          ${locationItems.length ? `
+            <div class="lapak-location">
+              <i data-lucide="map-pin"></i>
+              <span>${locationItems.map((v) => escapeHtml(v)).join(' · ')}</span>
+            </div>
+          ` : ''}
+
+          <div class="lapak-stats">
+            <span><i data-lucide="box"></i> ${products.length} produk</span>
+            <span><i data-lucide="clock"></i> Bergabung ${timeAgo(lapak.createdAt)}</span>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top:30px;">
+          <div>
+            <span class="eyebrow">Etalase warung</span>
+            <h2 class="section-title">Produk dari ${escapeHtml(lapak.name)}</h2>
+          </div>
+          ${products.length ? `<span class="badge badge-outline">${products.length} produk</span>` : ''}
+        </div>
+
+        ${products.length > 0
+          ? `<div class="product-grid">${products.map((p) => renderProductCard(p, seller)).join('')}</div>`
+          : `<div class="empty-state"><div class="empty-state-icon">🍽️</div><h3>Belum ada produk</h3><p>Lapak ini belum menambahkan produk apa pun.</p></div>`}
+      </div>
+    </div>
+  `;
 }
 
-export function afterRender(params) {
-    if (window.lucide) window.lucide.createIcons();
+export function afterRender() {
+  if (window.lucide) window.lucide.createIcons();
 }
