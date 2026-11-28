@@ -216,7 +216,7 @@ Seluruh notifikasi WhatsApp ditenagai oleh **Evolution API v1.8.6** yang berjala
 
 * **URL Server**: `https://cilebut-one.tail183564.ts.net`
 * **Instance**: `umkm-kemnaker`
-* **API Key**: `cilebut-ONE.server:2026`
+* **API Key**: `$EVOLUTION_API_KEY`
 * **Karakteristik Pengiriman**:
   - Format nomor HP otomatis distandardisasi ke awalan `62` (misal `0811...` menjadi `62811...`).
   - Menggunakan endpoint `/message/sendText/{instance}` untuk teks dan `/message/sendMedia/{instance}` untuk gambar/QRIS.
@@ -314,7 +314,7 @@ Untuk memulihkan data jika terjadi kendala:
 * **Host LAN**: `192.168.1.12` (Port SSH: `22`)
 * **Host ZeroTier**: `10.147.19.13`
 * **User**: `deamok`
-* **Password**: `sa123`
+* **Password**: *(tidak disimpan di repo — set env `SERVER_SSH_PASS` atau masukkan saat diminta)*
 * **Google Nest Speaker**: `192.168.1.20` (Port Cast: `8009`)
 
 ---

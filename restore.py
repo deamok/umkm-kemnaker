@@ -42,7 +42,8 @@ SERVER_HOSTS = [
 ]
 SERVER_PORT = 22
 SERVER_USER = 'deamok'
-SERVER_PASS = 'sa123'
+import getpass
+SERVER_PASS = os.environ.get('SERVER_SSH_PASS') or getpass.getpass('SSH password deamok: ')
 
 LOCAL_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKUP_ROOT = os.path.join(LOCAL_DIR, "backups")

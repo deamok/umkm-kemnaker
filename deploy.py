@@ -26,7 +26,8 @@ HOSTS = [
 ]
 PORT = 22
 USER = 'deamok'
-PASS = 'sa123'
+import getpass
+PASS = os.environ.get('DEPLOY_SSH_PASS') or getpass.getpass('SSH password deamok: ')
 REMOTE_DIR = '/home/deamok/e-umkm'
 LOCAL_DIR = os.path.dirname(os.path.abspath(__file__))
 

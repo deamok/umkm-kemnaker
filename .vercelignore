@@ -1,0 +1,10 @@
+# File operasional & dokumentasi internal — JANGAN pernah disajikan publik
+*.py
+DOKUMENTASI.md
+README.md
+
+# Backup & artefak lokal
+backups/
+.shots/
+*.bundle
+qr-lokal.png

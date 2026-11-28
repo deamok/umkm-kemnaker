@@ -61,15 +61,15 @@ Aplikasi terhubung langsung ke **Evolution API** di server untuk mengirim notifi
 ### Kredensial & Konfigurasi Aktif
 * **Server URL**: `https://cilebut-one.tail183564.ts.net`
 * **Nama Instance**: `umkm_vercel-app`
-* **Global API Key**: `cilebut-ONE.server:2026`
-* **Instance Token**: `cqpj5ch0avno6u7w0z67b`
+* **Global API Key**: `$EVOLUTION_API_KEY`
+* **Instance Token**: `$INSTANCE_TOKEN`
 * **Port Server Internal**: `8081` (Container port `8080`)
 
 ### Endpoint API & Format Payload
 ```http
 POST https://cilebut-one.tail183564.ts.net/message/sendText/umkm_vercel-app
 Content-Type: application/json
-apikey: cqpj5ch0avno6u7w0z67b
+apikey: $INSTANCE_TOKEN
 ```
 
 **Body Request (JSON):**
@@ -154,7 +154,7 @@ services:
       - CORS_METHODS=GET,POST,PUT,DELETE,OPTIONS
       - CORS_CREDENTIALS=true
       - AUTHENTICATION_TYPE=apikey
-      - AUTHENTICATION_API_KEY=cilebut-ONE.server:2026
+      - AUTHENTICATION_API_KEY=$EVOLUTION_API_KEY
       - AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES=true
       - LOG_LEVEL=ERROR,WARN,DEBUG,INFO,LOG,VERBOSE,DARK,WEBHOOKS
       - LOG_COLOR=true
@@ -260,20 +260,20 @@ Jalankan salah satu cara berikut:
 
 ### Q: Kenapa status pesan WhatsApp tidak terkirim / Error 403?
 * **Penyebab**: Proxy Cloudflare memblokir IP Datacenter Vercel (Bot Fight Mode) atau token API salah.
-* **Solusi**: Pastikan aplikasi memanggil langsung domain `https://cilebut-one.tail183564.ts.net` dari browser pengguna menggunakan token instance `cqpj5ch0avno6u7w0z67b`.
+* **Solusi**: Pastikan aplikasi memanggil langsung domain `https://cilebut-one.tail183564.ts.net` dari browser pengguna menggunakan token instance `$INSTANCE_TOKEN`.
 
 ### Q: Bagaimana cara menghubungkan ulang nomor WhatsApp jika status "close"?
 Jalankan perintah ini di terminal server untuk meminta QR Code baru:
 ```bash
 curl -X GET https://cilebut-one.tail183564.ts.net/instance/connect/umkm_vercel-app \
-  -H "apikey: cilebut-ONE.server:2026"
+  -H "apikey: $EVOLUTION_API_KEY"
 ```
 Scan QR code yang muncul menggunakan menu **Perangkat Tertaut (Linked Devices)** di aplikasi WhatsApp pada ponsel Anda.
 
 ### Q: Bagaimana cara memeriksa status koneksi instance WhatsApp?
 ```bash
 curl -X GET https://cilebut-one.tail183564.ts.net/instance/fetchInstances \
-  -H "apikey: cilebut-ONE.server:2026"
+  -H "apikey: $EVOLUTION_API_KEY"
 ```
 Pastikan properti `"status"` bernilai `"open"`.
 
