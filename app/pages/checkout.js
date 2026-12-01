@@ -653,7 +653,7 @@ export async function afterRender(params) {
             }
 
             // Kirim notifikasi WhatsApp ke penjual & pembeli via Evolution API
-            const EVOLUTION_URL = 'https://cilebut-one.tail183564.ts.net';
+            const EVOLUTION_URL = 'https://cilebut-one.tail183564.ts.net:8443';
             const EVOLUTION_APIKEY = 'cilebut-ONE.server:2026';
             const EVOLUTION_INSTANCE = 'umkm-kemnaker';
 
