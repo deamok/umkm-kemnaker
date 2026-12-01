@@ -2,6 +2,7 @@ import Store from '../store.js?v=24';
 import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast } from '../utils.js?v=24';
+import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=24';
 
 // Cache produk selama satu alur checkout agar tidak query berulang.
 let checkoutProductCache = new Map();
@@ -652,31 +653,7 @@ export async function afterRender(params) {
                 return;
             }
 
-            // Kirim notifikasi WhatsApp ke penjual & pembeli via Evolution API
-            const EVOLUTION_URL = 'https://cilebut-one.tail183564.ts.net:8443';
-            const EVOLUTION_APIKEY = 'cilebut-ONE.server:2026';
-            const EVOLUTION_INSTANCE = 'umkm-kemnaker';
-
-            const fetchWithTimeout = async (url, options = {}, timeoutMs = 5000) => {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), timeoutMs);
-                try {
-                    const response = await fetch(url, { ...options, signal: controller.signal });
-                    clearTimeout(timer);
-                    return response;
-                } catch (err) {
-                    clearTimeout(timer);
-                    throw err;
-                }
-            };
-
-            const formatWAPhone = (rawPhone) => {
-                let p = String(rawPhone || '').replace(/\D/g, '');
-                if (p.startsWith('0')) p = '62' + p.slice(1);
-                if (!p.startsWith('62')) p = '62' + p;
-                return p;
-            };
-
+            // Kirim notifikasi WhatsApp ke penjual & pembeli via WAHA
             const sendWANotification = async (sellerPhone, sellerName, orderId, items, totalPrice, buyerName, deliveryInfo, paymentMethodLabel, paymentProof = null, isTerasMOWI = false, buyerPhone = '') => {
                 try {
                     const p = formatWAPhone(sellerPhone);
@@ -713,37 +690,18 @@ Silakan cek & proses pesanan di:
 
                     // 1. Kirim pesan teks rincian pesanan ke penjual
                     console.log('Mengirim notifikasi WA ke Penjual:', p);
-                    const resText = await fetchWithTimeout(`${EVOLUTION_URL}/message/sendText/${EVOLUTION_INSTANCE}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'apikey': EVOLUTION_APIKEY
-                        },
-                        body: JSON.stringify({ number: p, textMessage: { text: message } })
-                    });
-                    const dataText = await resText.json().catch(() => ({}));
-                    console.log('Evolution API Response (Seller Text):', resText.status, dataText);
+                    const resText = await sendWAText(p, message);
+                    console.log('WAHA Response (Seller Text):', resText.status, resText.data);
 
                     // 2. Jika ada bukti pembayaran (Transfer / QRIS), kirim gambar bukti ke penjual
                     if (paymentProof) {
-                        const cleanBase64 = paymentProof.includes(',') ? paymentProof.split(',')[1] : paymentProof;
-                        const resMedia = await fetchWithTimeout(`${EVOLUTION_URL}/message/sendMedia/${EVOLUTION_INSTANCE}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'apikey': EVOLUTION_APIKEY
-                            },
-                            body: JSON.stringify({
-                                number: p,
-                                mediaMessage: {
-                                    mediatype: 'image',
-                                    caption: `🧾 *Bukti Pembayaran:* ${orderId} (${paymentMethodLabel})`,
-                                    media: cleanBase64
-                                }
-                            })
-                        }, 15000);
-                        const dataMedia = await resMedia.json().catch(() => ({}));
-                        console.log('Evolution API Response (Seller Media):', resMedia.status, dataMedia);
+                        const resMedia = await sendWAImage(
+                            p,
+                            paymentProof,
+                            `🧾 *Bukti Pembayaran:* ${orderId} (${paymentMethodLabel})`,
+                            { filename: `bukti-${orderId}.jpg` }
+                        );
+                        console.log('WAHA Response (Seller Media):', resMedia.status, resMedia.data);
                     }
                 } catch (err) {
                     console.error('WA seller notification gagal:', err);
@@ -787,62 +745,36 @@ Pantau status pesanan Kakak di sini:
 🔗 https://umkm-kemnaker.vercel.app/#/orders`;
 
                     console.log('Mengirim notifikasi WA ke Pembeli:', p);
-                    const resBuyer = await fetchWithTimeout(`${EVOLUTION_URL}/message/sendText/${EVOLUTION_INSTANCE}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'apikey': EVOLUTION_APIKEY
-                        },
-                        body: JSON.stringify({ number: p, textMessage: { text: message } })
-                    });
-                    const dataBuyer = await resBuyer.json().catch(() => ({}));
-                    console.log('Evolution API Response (Buyer Text):', resBuyer.status, dataBuyer);
+                    const resBuyer = await sendWAText(p, message);
+                    console.log('WAHA Response (Buyer Text):', resBuyer.status, resBuyer.data);
 
                     // Kirim gambar QRIS ke pembeli jika tersedia (khusus warung TerasMOWI atau metode QRIS)
                     if (sellerQris) {
-                        let cleanBase64 = null;
-                        if (sellerQris.includes('base64,')) {
-                            cleanBase64 = sellerQris.split('base64,')[1];
-                        } else if (sellerQris.startsWith('data:image')) {
-                            cleanBase64 = sellerQris.split(',')[1];
-                        } else if (sellerQris.startsWith('/') || sellerQris.startsWith('img/')) {
+                        let qrisImageData = sellerQris;
+                        if (sellerQris.startsWith('/') || sellerQris.startsWith('img/')) {
                             try {
                                 const resp = await fetch(sellerQris);
                                 const blob = await resp.blob();
-                                cleanBase64 = await new Promise((resolve) => {
+                                qrisImageData = await new Promise((resolve) => {
                                     const reader = new FileReader();
-                                    reader.onloadend = () => {
-                                        const r = reader.result;
-                                        resolve(r.includes('base64,') ? r.split('base64,')[1] : r);
-                                    };
+                                    reader.onloadend = () => resolve(reader.result);
                                     reader.readAsDataURL(blob);
                                 });
                             } catch (e) {
                                 console.warn('Gagal membaca QRIS fallback:', e);
+                                qrisImageData = null;
                             }
-                        } else {
-                            cleanBase64 = sellerQris;
                         }
 
-                        if (cleanBase64) {
+                        if (qrisImageData) {
                             console.log('Mengirim gambar QRIS ke Pembeli:', p);
-                            const resQris = await fetchWithTimeout(`${EVOLUTION_URL}/message/sendMedia/${EVOLUTION_INSTANCE}`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'apikey': EVOLUTION_APIKEY
-                                },
-                                body: JSON.stringify({
-                                    number: p,
-                                    mediaMessage: {
-                                        mediatype: 'image',
-                                        caption: `📱 *QRIS Pembayaran - ${sellerName}*\nTotal: *Rp ${Number(totalPrice).toLocaleString('id-ID')}*\n\nSilakan scan atau simpan kode QRIS di atas untuk menyelesaikan pembayaran ya Kak. 🙏`,
-                                        media: cleanBase64
-                                    }
-                                })
-                            }, 15000);
-                            const dataQris = await resQris.json().catch(() => ({}));
-                            console.log('Evolution API Response (Buyer QRIS Media):', resQris.status, dataQris);
+                            const resQris = await sendWAImage(
+                                p,
+                                qrisImageData,
+                                `📱 *QRIS Pembayaran - ${sellerName}*\nTotal: *Rp ${Number(totalPrice).toLocaleString('id-ID')}*\n\nSilakan scan atau simpan kode QRIS di atas untuk menyelesaikan pembayaran ya Kak. 🙏`,
+                                { filename: `qris-${orderId}.jpg` }
+                            );
+                            console.log('WAHA Response (Buyer QRIS Media):', resQris.status, resQris.data);
                         }
                     }
                 } catch (err) {

@@ -3,6 +3,7 @@ import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast, timeAgo, generateId, formatIndonesianDate, toISODateString, parseFlexibleDate, escapeHtml } from '../utils.js?v=24';
 import { showReceiptModal } from '../components/receiptModal.js?v=24';
+import { sendWAText } from '../whatsapp.js?v=24';
 
 const eselonData = {
     "Setjen": [
@@ -1006,23 +1007,15 @@ export async function afterRender(params) {
                             }
                             
                             if (text) {
-                                const res = await fetch(`https://cilebut-one.tail183564.ts.net:8443/message/sendText/umkm-kemnaker`, {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'apikey': 'cilebut-ONE.server:2026'
-                                    },
-                                    body: JSON.stringify({ number: phone, textMessage: { text: text } })
-                                });
-                                const resData = await res.json().catch(() => ({}));
-                                console.log('Evolution API Response (Dashboard Status Update):', res.status, JSON.stringify(resData));
+                                const res = await sendWAText(phone, text);
+                                console.log('WAHA Response (Dashboard Status Update):', res.status, JSON.stringify(res.data));
                             }
                         } else {
                             console.warn('⚠️ Tidak dapat mengirim WA: Nomor HP pembeli tidak ditemukan atau kosong.');
                         }
                     }
                 } catch(err) {
-                    console.error("Gagal mengirim WA (Evolution API):", err);
+                    console.error("Gagal mengirim WA (WAHA):", err);
                 }
 
                 showToast('Status pesanan diperbarui', 'success');

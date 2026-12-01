@@ -1,6 +1,7 @@
 import Store from '../store.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast, escapeHtml } from '../utils.js?v=24';
+import { formatWAPhone, sendWAText } from '../whatsapp.js?v=24';
 
 export async function render(params) {
     const orderId = params?.orderId || Router.getParams()?.orderId || '';
@@ -731,43 +732,13 @@ export async function afterRender(params) {
                 if (match) buyerPhone = match[0];
             }
 
-            const formatWAPhone = (rawPhone) => {
-                let p = String(rawPhone || '').replace(/\D/g, '');
-                if (p.startsWith('0')) p = '62' + p.slice(1);
-                if (!p.startsWith('62')) p = '62' + p;
-                return p;
-            };
-
-            const EVOLUTION_URL = 'https://cilebut-one.tail183564.ts.net:8443';
-            const EVOLUTION_APIKEY = 'cilebut-ONE.server:2026';
-            const EVOLUTION_INSTANCE = 'umkm-kemnaker';
-
-            const cleanBase64 = compressedBase64.includes(',') ? compressedBase64.split(',')[1] : compressedBase64;
             const totalPriceFormatted = formatRupiah(order.totalPrice);
 
             const sendTextWithTimeout = async (targetPhone, textMessage) => {
                 const p = formatWAPhone(targetPhone);
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 15000);
                 try {
-                    const res = await fetch(`${EVOLUTION_URL}/message/sendText/${EVOLUTION_INSTANCE}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'apikey': EVOLUTION_APIKEY
-                        },
-                        body: JSON.stringify({
-                            number: p,
-                            textMessage: {
-                                text: textMessage
-                            }
-                        }),
-                        signal: controller.signal
-                    });
-                    clearTimeout(timer);
-                    return res;
+                    return await sendWAText(p, textMessage, { timeoutMs: 15000 });
                 } catch (e) {
-                    clearTimeout(timer);
                     console.warn(`Gagal mengirim WA text ke ${p}:`, e);
                     return null;
                 }

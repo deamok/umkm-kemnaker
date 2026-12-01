@@ -3,6 +3,7 @@ import Store from '../store.js?v=24';
 import Router from '../router.js?v=24';
 import { showToast } from '../utils.js?v=24';
 import { showModal } from '../components/modal.js?v=24';
+import { formatWAPhone, sendWAText } from '../whatsapp.js?v=24';
 
 export function render() {
     return `
@@ -433,9 +434,7 @@ export function afterRender(params) {
                                 showToast(`Tautan atur ulang kata sandi telah dikirim ke: ${phone}`, 'success');
                                 
                                 try {
-                                    let waPhone = phone.replace(/\D/g, '');
-                                    if (waPhone.startsWith('0')) waPhone = '62' + waPhone.substring(1);
-                                    if (!waPhone.startsWith('62')) waPhone = '62' + waPhone;
+                                    const waPhone = formatWAPhone(phone);
                                     
                                     const resetToken = Math.random().toString(36).substring(2, 15);
                                     await Store.updateUser(user.id, { resetToken: resetToken });
@@ -443,16 +442,8 @@ export function afterRender(params) {
                                     const resetLink = `https://umkm-kemnaker.vercel.app/#/login?reset=${user.id}&token=${resetToken}`;
                                     const text = `Halo Kak *${user.name}*,\n\nSilakan klik tautan berikut untuk mengubah kata sandi akun e-lapak Anda:\n\n${resetLink}\n\nAbaikan pesan ini jika Anda tidak merasa meminta reset kata sandi.`;
                                     
-                                    const res = await fetch(`https://cilebut-one.tail183564.ts.net:8443/message/sendText/umkm-kemnaker`, {
-                                        method: 'POST',
-                                        headers: {
-                                            'Content-Type': 'application/json',
-                                            'apikey': 'cilebut-ONE.server:2026'
-                                        },
-                                        body: JSON.stringify({ number: waPhone, textMessage: { text: text } })
-                                    });
-                                    const resData = await res.json().catch(() => ({}));
-                                    console.log('Evolution API Response (Forgot Password):', res.status, JSON.stringify(resData));
+                                    const res = await sendWAText(waPhone, text);
+                                    console.log('WAHA Response (Forgot Password):', res.status, JSON.stringify(res.data));
                                 } catch(err) {
                                     console.error('Gagal kirim WA forgot password:', err);
                                 }
