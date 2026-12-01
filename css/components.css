@@ -906,7 +906,7 @@ tbody tr:hover { background: var(--paper-2); }
 
 @media (max-width: 640px) {
   .bottom-nav { display: flex; }
-  .nav-toggle { display: inline-flex; }
+  .nav-toggle { display: none; }
   .site-header__inner { min-height: 60px; gap: 8px; }
   .brand { gap: 8px; }
   .brand__wordmark { height: 31px; }

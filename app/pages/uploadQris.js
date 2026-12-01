@@ -1,7 +1,7 @@
 import Store from '../store.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast, escapeHtml } from '../utils.js?v=24';
-import { formatWAPhone, sendWAText } from '../whatsapp.js?v=24';
+import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=24';
 
 export async function render(params) {
     const orderId = params?.orderId || Router.getParams()?.orderId || '';
@@ -746,27 +746,32 @@ export async function afterRender(params) {
 
             const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-            // A. Kirim notifikasi teks resmi dengan tautan QRIS ke WhatsApp Pembeli
+            // A. Kirim gambar QRIS nominal beserta caption langsung ke WhatsApp Pembeli
             if (buyerPhone) {
-                const buyerMessage = 
+                const buyerCaption = 
 `📱 *QRIS PEMBAYARAN - TERASMOWI*
 ━━━━━━━━━━━━━━━━━━━━
 📋 *No. Pesanan:* ${orderId}
 💰 *Total Tagihan Pas:* *${totalPriceFormatted}*
 
-Halo Kak *${buyerName}*, kode QRIS tagihan pas untuk pesanan Kakak telah siap.
+Halo Kak *${buyerName}*, berikut kode QRIS dengan nominal tagihan pas untuk pesanan Kakak.
 
-Silakan klik tautan resmi di bawah ini untuk melihat dan scan kode QRIS:
-👉 https://umkm-kemnaker.vercel.app/#/bayar-qris?orderId=${orderId}
-
-Setelah melakukan pembayaran via m-Banking atau E-Wallet, pesanan Kakak akan segera diantar.
+Silakan scan atau simpan gambar QRIS di atas untuk melakukan pembayaran via m-Banking atau E-Wallet. Setelah pembayaran diterima, pesanan Kakak akan segera diantar.
 
 Pantau status pesanan Kakak:
 🔗 https://umkm-kemnaker.vercel.app/#/orders
 
 Terima kasih banyak sudah jajan di TerasMOWI! 🙏`;
 
-                await sendTextWithTimeout(buyerPhone, buyerMessage);
+                try {
+                    const pBuyer = formatWAPhone(buyerPhone);
+                    await sendWAImage(pBuyer, compressedBase64, buyerCaption, {
+                        timeoutMs: 20000,
+                        filename: `qris-${orderId}.jpg`
+                    });
+                } catch (e) {
+                    console.warn(`Gagal mengirim gambar QRIS ke ${buyerPhone}:`, e);
+                }
                 await sleep(3000);
             }
 
@@ -802,7 +807,7 @@ Pantau pesanan di dashboard:
                     <span class="qris-success__icon"><i data-lucide="check-check"></i></span>
                     <div>
                         <strong>Sukses terkirim!</strong>
-                        <p>Notifikasi teks dan tautan QRIS nominal telah dikirim ke WhatsApp pembeli <strong>${escapeHtml(buyerName)}</strong> dan 3 nomor WhatsApp tim TerasMOWI.</p>
+                        <p>Gambar QRIS nominal telah dikirim ke WhatsApp pembeli <strong>${escapeHtml(buyerName)}</strong> dan konfirmasi dikirim ke 3 nomor WhatsApp tim TerasMOWI.</p>
                     </div>
                 </div>
             `;
