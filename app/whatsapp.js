@@ -21,7 +21,7 @@ function toChatId(rawPhone) {
     return p.includes('@') ? p : `${p}@c.us`;
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -34,7 +34,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
 /**
  * Send a plain text WhatsApp message via WAHA.
  */
-export async function sendWAText(phone, text, { timeoutMs = 8000 } = {}) {
+export async function sendWAText(phone, text, { timeoutMs = 25000 } = {}) {
     const res = await fetchWithTimeout(`${WAHA_URL}/api/sendText`, {
         method: 'POST',
         headers: {
@@ -54,7 +54,7 @@ export async function sendWAText(phone, text, { timeoutMs = 8000 } = {}) {
 /**
  * Send an image (base64 or data URL) via WAHA.
  */
-export async function sendWAImage(phone, base64OrDataUrl, caption = '', { timeoutMs = 15000, filename = 'image.jpg' } = {}) {
+export async function sendWAImage(phone, base64OrDataUrl, caption = '', { timeoutMs = 30000, filename = 'image.jpg' } = {}) {
     const raw = String(base64OrDataUrl || '');
     let mimetype = 'image/jpeg';
     let cleanBase64 = raw;

@@ -2,7 +2,7 @@ import Store from '../store.js?v=24';
 import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast } from '../utils.js?v=24';
-import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=24';
+import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=25';
 
 // Cache produk selama satu alur checkout agar tidak query berulang.
 let checkoutProductCache = new Map();

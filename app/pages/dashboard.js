@@ -3,7 +3,7 @@ import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast, timeAgo, generateId, formatIndonesianDate, toISODateString, parseFlexibleDate, escapeHtml } from '../utils.js?v=24';
 import { showReceiptModal } from '../components/receiptModal.js?v=24';
-import { sendWAText } from '../whatsapp.js?v=24';
+import { sendWAText } from '../whatsapp.js?v=25';
 
 const eselonData = {
     "Setjen": [
