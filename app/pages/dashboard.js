@@ -1,7 +1,7 @@
 import Store from '../store.js?v=24';
 import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
-import { formatRupiah, showToast, timeAgo, generateId, formatIndonesianDate, toISODateString, parseFlexibleDate, escapeHtml } from '../utils.js?v=24';
+import { formatRupiah, showToast, timeAgo, generateId, formatIndonesianDate, toISODateString, parseFlexibleDate, escapeHtml, BUILDING_FLOORS, normalizeBuildingName, syncFloorSelect } from '../utils.js?v=26';
 import { showReceiptModal } from '../components/receiptModal.js?v=24';
 import { sendWAText } from '../whatsapp.js?v=25';
 
@@ -120,8 +120,7 @@ export async function render(params) {
                                 <label class="form-label" for="lapak-gedung">Gedung</label>
                                 <select id="lapak-gedung" class="form-select" required>
                                     <option value="">-- Pilih gedung --</option>
-                                    <option value="Gedung A">Gedung A</option>
-                                    <option value="Gedung B">Gedung B</option>
+                                    ${Object.keys(BUILDING_FLOORS).map(b => `<option value="${b}">${b}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="form-group" style="margin:0;">
@@ -580,22 +579,17 @@ export async function render(params) {
                                         <label class="form-label font-semibold" style="margin-bottom: 4px; display: block;">Gedung</label>
                                         <select id="setting-lapak-gedung" class="form-select p-2.5 border rounded" style="width: 100%; cursor: pointer;" required>
                                             <option value="">-- Pilih Gedung --</option>
-                                            <option value="Gedung A" ${lapak.gedung === 'Gedung A' ? 'selected' : ''}>Gedung A</option>
-                                            <option value="Gedung B" ${lapak.gedung === 'Gedung B' ? 'selected' : ''}>Gedung B</option>
+                                            ${Object.keys(BUILDING_FLOORS).map(b => `<option value="${b}" ${normalizeBuildingName(lapak.gedung) === b ? 'selected' : ''}>${b}</option>`).join('')}
                                         </select>
                                     </div>
                                     <div class="form-group" style="margin: 0;">
                                         <label class="form-label font-semibold" style="margin-bottom: 4px; display: block;">Lantai</label>
-                                        <select id="setting-lapak-lantai" class="form-select p-2.5 border rounded" style="width: 100%; cursor: pointer;" required>
+                                        <select id="setting-lapak-lantai" class="form-select p-2.5 border rounded" style="width: 100%; cursor: pointer;" required data-saved-lantai="${escapeHtml(lapak.lantai || '')}">
                                             <option value="">-- Pilih Lantai --</option>
-                                            <option value="Lantai 1" ${lapak.lantai === 'Lantai 1' ? 'selected' : ''}>Lantai 1</option>
-                                            <option value="Lantai 2" ${lapak.lantai === 'Lantai 2' ? 'selected' : ''}>Lantai 2</option>
-                                            <option value="Lantai 3" ${lapak.lantai === 'Lantai 3' ? 'selected' : ''}>Lantai 3</option>
-                                            <option value="Lantai 4" ${lapak.lantai === 'Lantai 4' ? 'selected' : ''}>Lantai 4</option>
-                                            <option value="Lantai 5" ${lapak.lantai === 'Lantai 5' ? 'selected' : ''}>Lantai 5</option>
-                                            <option value="Lantai 6" ${lapak.lantai === 'Lantai 6' ? 'selected' : ''}>Lantai 6</option>
-                                            <option value="Lantai 7" ${lapak.lantai === 'Lantai 7' ? 'selected' : ''}>Lantai 7</option>
-                                            <option value="Lantai 8" ${lapak.lantai === 'Lantai 8' ? 'selected' : ''}>Lantai 8</option>
+                                            ${Array.from({ length: BUILDING_FLOORS[normalizeBuildingName(lapak.gedung)] || 8 }, (_, idx) => {
+                                                const val = `Lantai ${idx + 1}`;
+                                                return `<option value="${val}" ${lapak.lantai === val ? 'selected' : ''}>${val}</option>`;
+                                            }).join('')}
                                         </select>
                                     </div>
                                 </div>
@@ -701,6 +695,14 @@ export async function afterRender(params) {
                 } else {
                     eselon2Select.innerHTML = '<option value="">-- Pilih Eselon I Terlebih Dahulu --</option>';
                 }
+            });
+        }
+
+        const lapakGedungSelect = document.getElementById('lapak-gedung');
+        const lapakLantaiSelect = document.getElementById('lapak-lantai');
+        if (lapakGedungSelect && lapakLantaiSelect) {
+            lapakGedungSelect.addEventListener('change', () => {
+                syncFloorSelect(lapakGedungSelect, lapakLantaiSelect, { valuePrefix: 'Lantai ', placeholder: '-- Pilih lantai --' });
             });
         }
 
@@ -1108,6 +1110,17 @@ export async function afterRender(params) {
         });
         // Trigger on load
         settingEselon1Select.dispatchEvent(new Event('change'));
+    }
+
+    const settingGedungSelect = document.getElementById('setting-lapak-gedung');
+    const settingLantaiSelect = document.getElementById('setting-lapak-lantai');
+    if (settingGedungSelect && settingLantaiSelect) {
+        settingGedungSelect.addEventListener('change', () => {
+            syncFloorSelect(settingGedungSelect, settingLantaiSelect, {
+                valuePrefix: 'Lantai ',
+                placeholder: '-- Pilih Lantai --'
+            });
+        });
     }
 
     // Lapak settings update

@@ -1,7 +1,7 @@
 import Store from '../store.js?v=24';
 import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
-import { showToast, timeAgo, escapeHtml } from '../utils.js?v=24';
+import { showToast, timeAgo, escapeHtml, BUILDING_FLOORS, normalizeBuildingName, syncFloorSelect } from '../utils.js?v=26';
 import { showModal } from '../components/modal.js?v=24';
 
 const eselonData = {
@@ -62,6 +62,32 @@ const eselonData = {
 const esc = (value) => escapeHtml(value == null ? '' : String(value));
 const escAttr = (value) => esc(value).replace(/"/g, '&quot;');
 
+function parseUserAddressParts(user) {
+    let gedung = normalizeBuildingName(user.gedung || '');
+    let lantai = user.lantai || '';
+    let room = user.ruangan || '';
+
+    const raw = (user.address || '').trim();
+    if (raw && (!gedung || !lantai || !room)) {
+        const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+        const remaining = [];
+        for (const part of parts) {
+            if (!gedung && /^(Gedung\s+A(\s+Gatsu51)?|Gedung\s+B(\s+Gatsu51)?|Gedung\s+Gatsu\s*44)$/i.test(part)) {
+                if (/Gatsu\s*44/i.test(part)) gedung = 'Gedung Gatsu 44';
+                else if (/Gedung\s+B/i.test(part)) gedung = 'Gedung B Gatsu51';
+                else gedung = 'Gedung A Gatsu51';
+            } else if (!lantai && /^Lantai\s+\d+$/i.test(part)) {
+                const num = part.match(/\d+/)[0];
+                lantai = `Lantai ${num}`;
+            } else {
+                remaining.push(part);
+            }
+        }
+        if (!room) room = remaining.join(', ');
+    }
+    return { gedung, lantai, room };
+}
+
 const fieldHtml = (label, value, extraClass = '') => `
     <div class="profile-field ${extraClass}">
         <span class="profile-field-label">${label}</span>
@@ -87,6 +113,32 @@ export async function render(params) {
     const displayAddress = user.address ? esc(user.address) : '';
     const displayWarung = user.warungName || lapak?.name || '';
     const joinedLabel = esc(timeAgo(user.createdAt || Date.now()));
+    const addrParts = parseUserAddressParts(user);
+    const addressFieldsHtml = `
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label" for="profile-gedung">Gedung</label>
+                <select id="profile-gedung" class="form-select">
+                    <option value="">-- Pilih Gedung --</option>
+                    ${Object.keys(BUILDING_FLOORS).map(b => `<option value="${b}" ${addrParts.gedung === b ? 'selected' : ''}>${b}</option>`).join('')}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="profile-lantai">Lantai</label>
+                <select id="profile-lantai" class="form-select">
+                    <option value="">-- Pilih Lantai --</option>
+                    ${Array.from({ length: BUILDING_FLOORS[addrParts.gedung] || 8 }, (_, idx) => {
+                        const val = `Lantai ${idx + 1}`;
+                        return `<option value="${val}" ${addrParts.lantai === val ? 'selected' : ''}>${val}</option>`;
+                    }).join('')}
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="profile-room">Ruangan / unit bagian</label>
+            <input type="text" id="profile-room" class="form-input" value="${escAttr(addrParts.room)}" placeholder="Contoh: Ruang Rapat Utama / Bagian PEP">
+        </div>
+    `;
 
     const roleLabel = hasLapak ? 'Penjual' : 'Pembeli';
     const roleBadgeClass = hasLapak ? 'badge-green' : 'badge-gold';
@@ -215,10 +267,7 @@ export async function render(params) {
                         <input type="tel" id="profile-phone" class="form-input" value="${escAttr(user.phone || '')}" placeholder="08xxxxxxxxxx">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="profile-address">Alamat lengkap pengiriman</label>
-                        <textarea id="profile-address" class="form-textarea" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${esc(user.address || '')}</textarea>
-                    </div>
+                    ${addressFieldsHtml}
 
                     ${formActions}
                 </form>
@@ -259,10 +308,7 @@ export async function render(params) {
                         <input type="text" id="profile-warung" class="form-input" value="${escAttr(user.warungName || lapak?.name || '')}" placeholder="Contoh: Kopi Kekinian Bu Sari">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="profile-address">Alamat lengkap pengiriman</label>
-                        <textarea id="profile-address" class="form-textarea" rows="3" placeholder="Contoh: Gedung A, Lantai 3, Ruang Rapat Utama...">${esc(user.address || '')}</textarea>
-                    </div>
+                    ${addressFieldsHtml}
 
                     <div class="form-row">
                         <div class="form-group">
@@ -1022,6 +1068,17 @@ export async function afterRender(params) {
         eselon1Select.dispatchEvent(new Event('change'));
     }
 
+    const profileGedungSelect = document.getElementById('profile-gedung');
+    const profileLantaiSelect = document.getElementById('profile-lantai');
+    if (profileGedungSelect && profileLantaiSelect) {
+        profileGedungSelect.addEventListener('change', () => {
+            syncFloorSelect(profileGedungSelect, profileLantaiSelect, {
+                valuePrefix: 'Lantai ',
+                placeholder: '-- Pilih Lantai --'
+            });
+        });
+    }
+
     const handleFormSubmit = async (e, formId) => {
         e.preventDefault();
         
@@ -1030,13 +1087,21 @@ export async function afterRender(params) {
             newAvatar = user.avatar; // Keep old avatar if no new file is uploaded
         }
 
+        const gedung = document.getElementById('profile-gedung')?.value || '';
+        const lantai = document.getElementById('profile-lantai')?.value || '';
+        const room = document.getElementById('profile-room')?.value.trim() || '';
+        const composedAddress = [room, gedung, lantai].filter(Boolean).join(', ');
+
         let updates = {};
         if (formId === 'profile-form-simplified') {
             updates = {
                 name: document.getElementById('profile-name').value.trim(),
                 phone: document.getElementById('profile-phone').value.trim(),
                 avatar: newAvatar || '👤',
-                address: document.getElementById('profile-address').value.trim(),
+                address: composedAddress,
+                gedung,
+                lantai,
+                ruangan: room,
                 warungName: user.warungName || '',
                 eselon1: user.eselon1 || '',
                 eselon2: user.eselon2 || '',
@@ -1048,7 +1113,10 @@ export async function afterRender(params) {
                 phone: document.getElementById('profile-phone').value.trim(),
                 avatar: newAvatar || '👤',
                 warungName: document.getElementById('profile-warung').value.trim(),
-                address: document.getElementById('profile-address').value.trim(),
+                address: composedAddress,
+                gedung,
+                lantai,
+                ruangan: room,
                 eselon1: document.getElementById('profile-eselon1').value,
                 eselon2: document.getElementById('profile-eselon2').value.trim(),
                 bagian: document.getElementById('profile-bagian').value.trim()

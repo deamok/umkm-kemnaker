@@ -1,7 +1,7 @@
 import Store from '../store.js?v=24';
 import Auth from '../auth.js?v=24';
 import Router from '../router.js?v=24';
-import { formatRupiah, showToast } from '../utils.js?v=24';
+import { formatRupiah, showToast, BUILDING_FLOORS, syncFloorSelect } from '../utils.js?v=26';
 import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=25';
 
 // Cache produk selama satu alur checkout agar tidak query berulang.
@@ -164,8 +164,7 @@ export async function render(params) {
                                         <div class="form-group" style="margin:0;">
                                             <label class="form-label" for="checkout-building">Gedung</label>
                                             <select id="checkout-building" class="form-select" required>
-                                                <option value="A">Gedung A</option>
-                                                <option value="B">Gedung B</option>
+                                                ${Object.keys(BUILDING_FLOORS).map(b => `<option value="${b}">${b}</option>`).join('')}
                                             </select>
                                         </div>
                                         <div class="form-group" style="margin:0;">
@@ -265,6 +264,15 @@ export async function afterRender(params) {
     const btnEditAddress = document.getElementById('btn-edit-address');
     const btnCancelEditAddress = document.getElementById('btn-cancel-edit-address');
     const btnSaveAddress = document.getElementById('btn-save-address');
+    const checkoutBuildingSelect = document.getElementById('checkout-building');
+    const checkoutFloorSelect = document.getElementById('checkout-floor');
+
+    if (checkoutBuildingSelect && checkoutFloorSelect) {
+        checkoutBuildingSelect.addEventListener('change', () => {
+            syncFloorSelect(checkoutBuildingSelect, checkoutFloorSelect, { valuePrefix: '' });
+        });
+        syncFloorSelect(checkoutBuildingSelect, checkoutFloorSelect, { valuePrefix: '' });
+    }
 
     // Read attributes from container
     const sName = viewContainer?.dataset.sellerName || 'Penjual';
@@ -278,7 +286,7 @@ export async function afterRender(params) {
         if (method === 'antar') {
             const name = document.getElementById('checkout-name')?.value.trim() || '';
             const phone = document.getElementById('checkout-phone')?.value.trim() || '';
-            const building = document.getElementById('checkout-building')?.value || 'A';
+            const building = document.getElementById('checkout-building')?.value || 'Gedung A Gatsu51';
             const floor = document.getElementById('checkout-floor')?.value || '1';
             const unit = document.getElementById('checkout-unit')?.value.trim() || '';
 
@@ -299,7 +307,7 @@ export async function afterRender(params) {
             // Default to profile address, but if edited, construct the new one
             let displayAddress = viewContainer.dataset.userAddress || '';
             if (name !== viewContainer.dataset.userName || phone !== viewContainer.dataset.userPhone || unit !== '') {
-                displayAddress = `${unit}, Gedung ${building}, Lantai ${floor}`;
+                displayAddress = `${unit}, ${building}, Lantai ${floor}`;
             }
 
             viewContainer.innerHTML = `
@@ -589,7 +597,7 @@ export async function afterRender(params) {
             
             const name = document.getElementById('checkout-name')?.value?.trim() || user.name || '';
             const phone = document.getElementById('checkout-phone')?.value?.trim() || user.phone || '';
-            const building = document.getElementById('checkout-building')?.value || 'A';
+            const building = document.getElementById('checkout-building')?.value || 'Gedung A Gatsu51';
             const floor = document.getElementById('checkout-floor')?.value || '1';
             const unit = document.getElementById('checkout-unit')?.value?.trim() || '';
 
@@ -618,7 +626,7 @@ export async function afterRender(params) {
                 if (uAddress && (!unit || (name === viewContainer?.dataset.userName && phone === viewContainer?.dataset.userPhone))) {
                     fullAddress = `Antar ke Ruangan: ${uAddress}`;
                 } else if (unit) {
-                    fullAddress = `${unit}, Gedung ${building}, Lantai ${floor}`;
+                    fullAddress = `${unit}, ${building}, Lantai ${floor}`;
                 } else {
                     fullAddress = `Antar ke Ruangan: ${name} (${phone})`;
                 }

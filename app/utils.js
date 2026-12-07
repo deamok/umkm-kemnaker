@@ -144,3 +144,39 @@ export function toISODateString(dateInput) {
   return `${year}-${month}-${day}`;
 }
 
+export const BUILDING_FLOORS = {
+  'Gedung A Gatsu51': 8,
+  'Gedung B Gatsu51': 8,
+  'Gedung Gatsu 44': 15
+};
+
+/**
+ * Map legacy building names (Gedung A / B) to current Gatsu51 names.
+ */
+export function normalizeBuildingName(gedung) {
+  if (gedung === 'Gedung A' || gedung === 'A') return 'Gedung A Gatsu51';
+  if (gedung === 'Gedung B' || gedung === 'B') return 'Gedung B Gatsu51';
+  return gedung || '';
+}
+
+/**
+ * Populate floor <select> options based on the selected building.
+ */
+export function syncFloorSelect(buildingSelect, floorSelect, { valuePrefix = 'Lantai ', placeholder = '', selectedValue = '' } = {}) {
+  if (!buildingSelect || !floorSelect) return;
+  const normalized = normalizeBuildingName(buildingSelect.value);
+  const maxFloor = BUILDING_FLOORS[normalized] || 8;
+  const current = selectedValue || floorSelect.value;
+
+  const options = [];
+  if (placeholder) {
+    options.push(`<option value="">${placeholder}</option>`);
+  }
+  for (let i = 1; i <= maxFloor; i++) {
+    const val = `${valuePrefix}${i}`;
+    const sel = current === val ? ' selected' : '';
+    options.push(`<option value="${val}"${sel}>Lantai ${i}</option>`);
+  }
+  floorSelect.innerHTML = options.join('');
+}
+
