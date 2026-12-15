@@ -2,7 +2,9 @@
  * Centralized WhatsApp notification helper using WAHA REST API.
  */
 
-const WAHA_URL = 'https://cilebut-one.tail183564.ts.net:8443';
+const WAHA_URL = (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app'))
+    ? '/wa-api'
+    : 'https://cilebut-one.tail183564.ts.net:8443';
 const WAHA_API_KEY = 'cilebut-ONE.server:2026';
 const WAHA_SESSION = 'default';
 
