@@ -2,7 +2,7 @@
 deploy.py - Deployment Script for e-Lapak Kemnaker to Docker Server
 
 Mekanisme:
-1. Otomatis deteksi host aktif (LAN 192.168.1.12 atau ZeroTier 10.147.19.13).
+1. Otomatis deteksi host aktif (LAN 192.168.2.44 atau ZeroTier 10.147.19.13).
 2. Sinkronisasi kode di server via Git Pull (cepat & efisien).
 3. Fallback sinkronisasi berkas via SFTP jika git belum tersinkron.
 4. Rebuild & jalankan container elapak-web via Docker Compose.
@@ -21,7 +21,7 @@ if sys.stdout.encoding != 'utf-8':
         pass
 
 HOSTS = [
-    ('192.168.1.12', 'Local Network'),
+    ('192.168.2.44', 'Local Network'),
     ('10.147.19.13', 'ZeroTier')
 ]
 PORT = 22

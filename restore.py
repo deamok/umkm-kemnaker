@@ -37,7 +37,7 @@ if sys.stdout.encoding != 'utf-8':
 PROJECT_ID = "jajan-yuk-5e71a"
 
 SERVER_HOSTS = [
-    ('192.168.1.12', 'Local Network'),
+    ('192.168.2.44', 'Local Network'),
     ('10.147.19.13', 'ZeroTier')
 ]
 SERVER_PORT = 22

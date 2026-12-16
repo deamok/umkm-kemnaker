@@ -1,7 +1,7 @@
 @echo off
 title Deploy e-Lapak Kemnaker
 echo ========================================================
-echo MEMULAI DEPLOY APLIKASI KE SERVER DOCKER (192.168.1.12)
+echo MEMULAI DEPLOY APLIKASI KE SERVER DOCKER (192.168.2.44)
 echo ========================================================
 echo.
 python deploy.py

@@ -31,7 +31,7 @@ Warung Digital (Yuuk Jajan) adalah aplikasi web berbasis **Single Page Applicati
 flowchart TD
     User["📱 Browser Pengguna (Mobile / Desktop)"]
     Vercel["☁️ Vercel Edge Hosting (yuuk-jajan.cilebut-one.cloud)"]
-    DockerServer["🖥️ Server Lokal / VPS (192.168.1.12)"]
+    DockerServer["🖥️ Server Lokal / VPS (192.168.2.44)"]
     Nginx["🌐 Nginx Web Server (Container: elapak-web)"]
     EvoAPI["🤖 Evolution API v1.8.2 (Container: evolution_api)"]
     Firestore["🔥 Firebase Firestore (Cloud Database)"]
@@ -227,7 +227,7 @@ Jalankan salah satu cara berikut:
   ```
 **Data yang Dicadangkan:**
 1. **Database Firestore**: Seluruh koleksi (`users`, `lapaks`, `products`, `orders`, `chats`) diekspor menjadi format JSON.
-2. **Sesi WhatsApp (Evolution API)**: Mengarsip volume Docker `evolution_instances` dan `evolution_store` dari server remote (`192.168.1.12`).
+2. **Sesi WhatsApp (Evolution API)**: Mengarsip volume Docker `evolution_instances` dan `evolution_store` dari server remote (`192.168.2.44`).
 3. **Source Code & Konfigurasi**: Mengarsip kode aplikasi web ke dalam format ZIP.
 *Hasil backup disimpan di folder `backups/backup_YYYYMMDD_HHMMSS.zip`.*
 

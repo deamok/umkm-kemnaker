@@ -3,7 +3,7 @@
 > **Versi Dokumentasi**: 2.0 (Oktober 2026)  
 > **Aplikasi**: Platform Marketplace Digital UMKM Pegawai Kementerian Ketenagakerjaan RI  
 > **Production URL**: [https://umkm-kemnaker.vercel.app](https://umkm-kemnaker.vercel.app)  
-> **Local Server Mirror**: [http://192.168.1.12:8091](http://192.168.1.12:8091)  
+> **Local Server Mirror**: [http://192.168.2.44:8091](http://192.168.2.44:8091)  
 > **Repository GitHub**: [https://github.com/deamok/umkm-kemnaker](https://github.com/deamok/umkm-kemnaker)
 
 ---
@@ -16,7 +16,7 @@
    - [B. Alur Khusus Warung TerasMOWI (2-Fase QRIS Dinamis)](#b-alur-khusus-warung-terasmowi-2-fase-qris-dinamis)
 4. [Integrasi WhatsApp (Evolution API)](#4-integrasi-whatsapp-evolution-api)
 5. [Layanan Notifikasi Suara Google Nest (`nest-order-notifier`)](#5-layanan-notifikasi-suara-google-nest-nest-order-notifier)
-6. [Konfigurasi Server Docker (`192.168.1.12`)](#6-konfigurasi-server-docker-192168112)
+6. [Konfigurasi Server Docker (`192.168.2.44`)](#6-konfigurasi-server-docker-192168244)
 7. [Panduan Operasional & Perkakas Script](#7-panduan-operasional--perkakas-script)
    - [Jalankan Lokal](#a-menjalankan-server-lokal)
    - [Deploy ke Server Docker](#b-deploy-ke-server-docker)
@@ -39,7 +39,7 @@ flowchart TD
 
     subgraph Hosting["☁️ Web Hosting & Mirror"]
         Vercel["Vercel Edge Platform\n(https://umkm-kemnaker.vercel.app)"]
-        DockerWeb["Nginx Container (elapak-web)\n(http://192.168.1.12:8091)"]
+        DockerWeb["Nginx Container (elapak-web)\n(http://192.168.2.44:8091)"]
     end
 
     subgraph Datastore["🔥 Cloud Database"]
@@ -52,8 +52,8 @@ flowchart TD
     end
 
     subgraph Voice["🔊 Smart Voice Notifier"]
-        NestNotifier["nest-order-notifier Container\n(Port 8095 di 192.168.1.12)"]
-        GoogleNest["Google Nest Mini\n(192.168.1.20:8009)"]
+        NestNotifier["nest-order-notifier Container\n(Port 8095 di 192.168.2.44)"]
+        GoogleNest["Google Nest Mini\n(192.168.2.28:8009)"]
     end
 
     Buyer -->|Akses Web| Vercel
@@ -233,7 +233,7 @@ Service ini bertindak sebagai asisten suara pintar yang membaca pengumuman saat 
 
 * **Lokasi di Server**: `/opt/nest-order-notifier`
 * **Port Layanan**: `8095` (Host network mode)
-* **Target Speaker**: Google Nest Mini di IP `192.168.1.20:8009`
+* **Target Speaker**: Google Nest Mini di IP `192.168.2.28:8009`
 * **Teknologi**: Python 3.10, `pychromecast`, Google Text-to-Speech (`gTTS`), Docker.
 
 ### Fitur Utama:
@@ -251,7 +251,7 @@ Service ini bertindak sebagai asisten suara pintar yang membaca pengumuman saat 
 
 ---
 
-## 6. Konfigurasi Server Docker (`192.168.1.12`)
+## 6. Konfigurasi Server Docker (`192.168.2.44`)
 
 Daftar kontainer utama yang bertugas mendukung ekosistem e-Lapak:
 
@@ -278,7 +278,7 @@ Cukup klik ganda **`jalankan_lokal.bat`** di laptop.
 * Otomatis membuka peramban ke `http://localhost:3000`.
 
 ### B. Deploy ke Server Docker
-Jika ada pembaruan kode dan ingin memperbarui container di server lokal `192.168.1.12`:
+Jika ada pembaruan kode dan ingin memperbarui container di server lokal `192.168.2.44`:
 * Klik ganda **`deploy.bat`** (atau jalankan `python deploy.py`).
 * Skrip akan otomatis:
   1. Mendeteksi koneksi aktif (apakah sedang di jaringan kantor/LAN atau via ZeroTier).
@@ -313,11 +313,11 @@ Untuk memulihkan data jika terjadi kendala:
 | **Admin TerasMOWI 3** | `089658107313` (`6289658107313`) | Penerima Notif Fase 2 (Konfirmasi Pesanan Siap) |
 
 ### B. Konfigurasi Server Remote
-* **Host LAN**: `192.168.1.12` (Port SSH: `22`)
+* **Host LAN**: `192.168.2.44` (Port SSH: `22`)
 * **Host ZeroTier**: `10.147.19.13`
 * **User**: `deamok`
 * **Password**: *(tidak disimpan di repo — set env `SERVER_SSH_PASS` atau masukkan saat diminta)*
-* **Google Nest Speaker**: `192.168.1.20` (Port Cast: `8009`)
+* **Google Nest Speaker**: `192.168.2.28` (Port Cast: `8009`)
 
 ---
 *Dokumentasi ini dibuat secara otomatis dan komprehensif untuk memastikan kesinambungan pemeliharaan sistem e-Lapak Kemnaker.*
