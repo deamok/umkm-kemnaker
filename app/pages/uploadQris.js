@@ -1,7 +1,7 @@
 import Store from '../store.js?v=24';
 import Router from '../router.js?v=24';
 import { formatRupiah, showToast, escapeHtml } from '../utils.js?v=24';
-import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=27';
+import { formatWAPhone, sendWAText, sendWAImage } from '../whatsapp.js?v=28';
 
 export async function render(params) {
     const orderId = params?.orderId || Router.getParams()?.orderId || '';

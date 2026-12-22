@@ -33,24 +33,43 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
     }
 }
 
+function reportWAFailure(type, phone, status, error) {
+    if (typeof window === 'undefined' || !window.location.hostname.endsWith('vercel.app')) {
+        return;
+    }
+    fetch('/api/alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, phone, status, error })
+    }).catch(() => {});
+}
+
 /**
  * Send a plain text WhatsApp message via WAHA.
  */
 export async function sendWAText(phone, text, { timeoutMs = 25000 } = {}) {
-    const res = await fetchWithTimeout(`${WAHA_URL}/api/sendText`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Api-Key': WAHA_API_KEY
-        },
-        body: JSON.stringify({
-            session: WAHA_SESSION,
-            chatId: toChatId(phone),
-            text
-        })
-    }, timeoutMs);
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
+    try {
+        const res = await fetchWithTimeout(`${WAHA_URL}/api/sendText`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Api-Key': WAHA_API_KEY
+            },
+            body: JSON.stringify({
+                session: WAHA_SESSION,
+                chatId: toChatId(phone),
+                text
+            })
+        }, timeoutMs);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            reportWAFailure('text', phone, res.status, data?.exception?.message || data?.message || 'HTTP error');
+        }
+        return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+        reportWAFailure('text', phone, 'NETWORK_ERR', err?.message || String(err));
+        throw err;
+    }
 }
 
 /**
@@ -71,23 +90,31 @@ export async function sendWAImage(phone, base64OrDataUrl, caption = '', { timeou
         cleanBase64 = raw.split(',')[1];
     }
 
-    const res = await fetchWithTimeout(`${WAHA_URL}/api/sendImage`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Api-Key': WAHA_API_KEY
-        },
-        body: JSON.stringify({
-            session: WAHA_SESSION,
-            chatId: toChatId(phone),
-            file: {
-                mimetype,
-                filename,
-                data: cleanBase64
+    try {
+        const res = await fetchWithTimeout(`${WAHA_URL}/api/sendImage`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Api-Key': WAHA_API_KEY
             },
-            caption
-        })
-    }, timeoutMs);
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
+            body: JSON.stringify({
+                session: WAHA_SESSION,
+                chatId: toChatId(phone),
+                file: {
+                    mimetype,
+                    filename,
+                    data: cleanBase64
+                },
+                caption
+            })
+        }, timeoutMs);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            reportWAFailure('image', phone, res.status, data?.exception?.message || data?.message || 'HTTP error');
+        }
+        return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+        reportWAFailure('image', phone, 'NETWORK_ERR', err?.message || String(err));
+        throw err;
+    }
 }

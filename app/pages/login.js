@@ -3,7 +3,7 @@ import Store from '../store.js?v=24';
 import Router from '../router.js?v=24';
 import { showToast } from '../utils.js?v=24';
 import { showModal } from '../components/modal.js?v=24';
-import { formatWAPhone, sendWAText } from '../whatsapp.js?v=27';
+import { formatWAPhone, sendWAText } from '../whatsapp.js?v=28';
 
 export function render() {
     return `
